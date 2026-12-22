@@ -25,7 +25,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql", "004_presupuesto_licitaciones.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
@@ -264,7 +264,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     assert.equal(a[0].ofertas, 6);
     assert.equal(a[0].precioMediana, 200);
     assert.equal(a[0].proveedores, 2);
-    assert.equal(a[0].porcentajeAdjudicado, 10);
+    assert.equal(a[0].porcentajeSobrePresupuestoDeLicitaciones, 10);
     assert.deepEqual(await winRateDeProveedor(sql, "2-7"), { ofertadas: 1, ganadas: 1, tasa: 1 });
     assert.equal((await obtenerArchivo(sql, "licitaciones", 2026, 1))?.filas, 6);
     // Con 600 veces más filas la base guarda lo mismo: una fila por grupo.
