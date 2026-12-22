@@ -4,6 +4,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.6.0] - 2026-12-22
+
+### Added
+
+- `db/migraciones/003_agregados_licitaciones.sql`: tablas `agregados_licitaciones` (por `CodigoProductoONU` x organismo x mes: ofertas, proveedores, licitaciones, mediana y cuartiles del precio unitario, cuántos precios son aproximados, presupuesto y adjudicado) y `win_rate_proveedores` (por `RutProveedor` y mes). Solo agregados, nunca filas crudas.
+- `lib/agregadosLicitaciones.ts`: `agregarMes` recorre la tabla del lector una sola vez, `guardarMes` reemplaza el mes en una transacción (reprocesar no duplica), `procesarMes` guarda y recién entonces anota el mes en `archivos_procesados`, y `agregadosDeProducto` / `winRateDeProveedor` leen. Los precios en notación científica entran pero se cuentan aparte.
+- Pruebas: cuartiles y agregados cuadrados a mano, y en base real que reprocesar un mes no duplica y que la base no crece con las filas leídas.
+
+### Changed
+
+- `PLAN.md`: paso 3 de la Fase 6 hecho, con lo que quedó sin verificar.
+
 ## [5.5.0] - 2026-12-21
 
 ### Added
@@ -152,6 +164,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
 [5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3

@@ -2,6 +2,8 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
+import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
 import { buscar, obtenerLicitacion, opcionesFiltros } from "../lib/busqueda.ts";
 import { cerrarDb, db, type Sql } from "../lib/db.ts";
@@ -23,7 +25,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
@@ -245,5 +247,29 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
       /check/i,
       "el mes 13 no existe (comprobado también contra el origen: da 404)",
     );
+  });
+
+  test("agregados de licitaciones: se guardan agregados, reprocesar no duplica y la base no crece con las filas", async () => {
+    const enc = ["CodigoExterno", "CodigoOrganismo", "CodigoProductoONU", "RutProveedor", "MontoUnitarioOferta", "Oferta seleccionada", "MontoLineaAdjudica", "MontoEstimado"];
+    const tabla = (n: number) => {
+      async function* filas() {
+        for (let i = 0; i < n; i++) yield ["1-1-LE26", "ORG1", "44121500", i % 2 ? "1-9" : "2-7", String(100 + (i % 3) * 100), i === 0 ? "Si" : "No", i === 0 ? "100" : "", "1000"];
+      }
+      return { columnas: enc, indice: indiceColumnas(enc), filas: filas() };
+    };
+    await procesarMes(sql, tabla(6), 2026, 1, '"e1"');
+    await procesarMes(sql, tabla(6), 2026, 1, '"e1"'); // mismo mes otra vez
+    const a = await agregadosDeProducto(sql, "44121500", "ORG1");
+    assert.equal(a.length, 1);
+    assert.equal(a[0].ofertas, 6);
+    assert.equal(a[0].precioMediana, 200);
+    assert.equal(a[0].proveedores, 2);
+    assert.equal(a[0].porcentajeAdjudicado, 10);
+    assert.deepEqual(await winRateDeProveedor(sql, "2-7"), { ofertadas: 1, ganadas: 1, tasa: 1 });
+    assert.equal((await obtenerArchivo(sql, "licitaciones", 2026, 1))?.filas, 6);
+    // Con 600 veces más filas la base guarda lo mismo: una fila por grupo.
+    await procesarMes(sql, tabla(3600), 2026, 2);
+    const [{ n }] = await sql<{ n: string }[]>`select count(*) as n from agregados_licitaciones where anio = 2026 and mes = 2`;
+    assert.equal(Number(n), 1);
   });
 });
