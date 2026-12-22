@@ -4,6 +4,64 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.3.0] - 2026-12-21
+
+### Added
+
+- `lib/datosAbiertos.ts`: lector en streaming de los archivos masivos de Datos Abiertos de ChileCompra. Descomprime el ZIP al vuelo con `zlib`, convierte de Latin-1 a UTF-8 y trae un parser de CSV incremental que respeta las comillas, los `;` dentro de un campo y los saltos de línea dentro de un campo. No escribe nada en disco y no carga el archivo en memoria: un mes de licitaciones son 19 MB de memoria y un mes de órdenes de compra, 34 MB. Sin dependencias nuevas.
+- `lib/datosAbiertos.ts`: `urlMensual`, `descargarMes` (que entrega el `ETag` para saltarse los meses que no cambiaron), `abrirTabla`, `indiceColumnas`, `campo`, `numeroCampo`, `siNo` y `esAproximado`.
+- `tests/datos-abiertos.test.ts`: 19 pruebas. Entre ellas, que leer los mismos bytes en trozos de 1, 2, 3, 7, 13 y 64 bytes da el mismo resultado, que es lo que demuestra que el parser es incremental de verdad.
+- `PLAN.md`: lo medido contra los archivos reales. Enero de licitaciones son 118.536 filas en 3,4 s; diciembre de órdenes de compra, 304.009 filas en 8,2 s, con cero filas desalineadas en ambos. De las 104.386 órdenes de diciembre, **44.868 son Compra Ágil**, todas con código de producto y precio neto.
+
+### Fixed
+
+- `PLAN.md`: el histórico deja de parecer caro. Con estas velocidades son minutos de CPU, no meses.
+
+### Changed
+
+- `PLAN.md`: el paso 1 de la Fase 6 queda marcado como hecho, con su evidencia; el contrato de los archivos suma los formatos numéricos, la velocidad medida y cuánto rinde el filtro de Compra Ágil.
+- `PLAN.md`: nueva regla de diseño. Los montos en notación científica (`1,07e+08`) son la fuente redondeando a dos o tres cifras significativas, así que los agregados tienen que declarar cuántos de sus datos son aproximados: el 2,0 % de los precios unitarios y cerca de un tercio de los montos estimados.
+
+## [5.2.3] - 2026-12-21
+
+### Added
+
+- `PLAN.md`: contrato verificado de los archivos masivos de Datos Abiertos de ChileCompra (`lic-da` y `oc-da` en `transparenciachc.blob.core.windows.net`): URL por mes, un CSV por ZIP separado por `;` y codificado en Latin-1, tamaños reales (233 MB de licitaciones y ~735 MB de órdenes de compra al mes, descomprimidos), regeneración diaria del mes en curso y que el servidor ignora las peticiones `Range`.
+- `PLAN.md`: las columnas que importan de los dos CSV. El de licitaciones trae una fila por línea y por oferta, con `MontoUnitarioOferta`, `RutProveedor` y `Oferta seleccionada`, o sea **las ofertas perdedoras con su precio**. El de órdenes de compra trae la bandera `EsCompraAgil` con `codigoProductoONU` y `precioNeto`.
+- `PLAN.md`: regla de diseño para el volumen (unos 12 GB de CSV al año contra 500 MB del plan gratis de Supabase): la ingesta corre en el runner de Actions, guarda agregados y descarta las filas crudas; cada archivo se anota con su `ETag` para no reprocesarlo.
+
+### Changed
+
+- `PLAN.md`: la Fase 6 se reordena. El histórico deja de depender de la API y por lo tanto del ticket: **los pasos 1 a 6 no lo necesitan** y el ticket aparece recién en el paso 7, solo para las cotizaciones perdedoras de Compra Ágil.
+- `PLAN.md`: el bloqueo principal deja de ser el ticket y pasa a ser conectar Supabase. El ticket sigue haciendo falta para lo que está abierto hoy, no para el histórico.
+- `PLAN.md`: en la tabla de fuentes del panel, "a qué precio se gana" y "cuánto se pagó por cada producto" pasan a resolverse sin ticket, y "cómo paga el organismo" pasa de no tener fuente a tener una aproximación con `FormaPago` y los días entre envío y aceptación de la orden de compra.
+- `PLAN.md`: el paso 1 de la Fase 3 remite al contrato ya verificado en la Fase 6.
+- `PLAN.md`: nuevo riesgo registrado, el volumen de los archivos masivos.
+
+## [5.2.2] - 2026-12-21
+
+### Changed
+
+- `PLAN.md`: la Fase 6 pasa a ser el panel dentro de Mercado Público para **licitaciones y Compra Ágil**, no solo Compra Ágil. El panel de licitaciones queda primero porque esos datos ya están en la base y sus tres pasos no necesitan ticket nuevo.
+- `PLAN.md`: "Próximo paso" distingue lo que se puede hacer solo con Supabase conectado de lo que espera el ticket.
+- `PLAN.md`: en la tabla de competencia, la debilidad de oferente.cl queda verificada en su código: su patrón de detección exige `-COT` y por eso no muestra nada en una licitación.
+
+### Added
+
+- `PLAN.md`: arquitectura de la extensión de oferente.cl leída de la copia instalada (versión 1.1.2): permisos reales (`alarms`, `notifications`, `storage`, sin `tabs` ni `cookies`), `host_permissions` solo sobre su propio dominio, autenticación por cookie de sesión del sitio en vez de token en la extensión, endpoints, patrón de detección y ritmo de las alarmas. Se documenta la arquitectura y los permisos; no se copia su código.
+- `PLAN.md`: tres hallazgos que solo se ven en el código: que no cubre licitaciones, que sí lee la cookie `access_token_ccr` del portal aunque la ficha de la tienda lo niegue (decodifica el JWT y solo usa la hora de vencimiento, que es lo que declara su política de privacidad), y que el llenado del formulario es automático y abre pestañas en segundo plano.
+
+## [5.2.1] - 2026-12-21
+
+### Added
+
+- `PLAN.md`: Fase 6, el panel de Compra Ágil dentro de Mercado Público. Incluye el análisis de oferente.cl (extensión publicada el 2026-12-15), de dónde sale cada dato de su panel según el contrato de la API v2, el cálculo de cuota que muestra que el histórico no se puede bajar entero, los dos atajos (órdenes de compra de Datos Abiertos y relleno dirigido con `q`), los ocho pasos con su verificación y lo que se deja fuera a propósito: llenar formularios en el portal.
+- `PLAN.md`: oferente.cl entra a la tabla de competencia.
+
+### Changed
+
+- `PLAN.md`: estado al día (5.2.0 mezclado en el PR #6) y "Próximo paso" reescrito, con la Fase 6 antes que la Fase 2.
+
 ## [5.2.0] - 2026-12-21
 
 ### Added
@@ -17,6 +75,10 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 ### Changed
 
 - La lista de resultados pasa a `components/ListaLicitaciones.tsx`, compartida por el buscador y las páginas de directorio.
+
+### Security
+
+- `.gitleaks.toml`: excepción acotada a los dos commits del sitio estático donde quedó el ticket de Mercado Público (`4810d29` y `7e0a983`). El ticket está revocado (la API responde "Ticket no válido"), el historial no se reescribe y gitleaks sigue revisando todo lo demás.
 
 ## [5.1.0] - 2026-11-17
 
@@ -81,6 +143,10 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
+[5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
+[5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2
+[5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.3...v5.1.0
 [5.0.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.2...v5.0.3

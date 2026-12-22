@@ -3,10 +3,12 @@
 Objetivo: que Mercado Eficiente sea **la** plataforma de acceso gratuito a licitaciones y compras públicas de Chile, cubriendo lo que hoy la competencia cobra. Sustento: anuncios (AdSense) sobre tráfico orgánico, sin muros de pago.
 
 Estado (2026-12-21):
-- **Fase 0** hecha (5.0.2), llevada a `main` en 5.0.3 (PR #3, abierto). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
-- **Fase 1** en la rama `feat/fase-1-plataforma` (5.1.0 y 5.2.0, PR #4, abierto): pasos 1-5 y 7 hechos y probados en CI, con `/organismo`, `/rubro` y los filtros por organismo y fecha de cierre (5.2.0). Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
-- **Bloqueo de los dos PR:** el check `gitleaks` está en rojo porque el ticket viejo de ChileCompra sigue en el historial público (commits `4810d29` y `7e0a983`). No se arregla reescribiendo el historial: hay que rotar el ticket (paso 6 de la Fase 0) y recién entonces dejar una excepción acotada en `.gitleaks.toml` que apunte a esos commits.
-- Los dos PR los mezcla el dueño del repo; el agente nunca los mezcla.
+- **Fase 0** hecha (5.0.2) y en `main` desde 5.0.3 (PR #3, mezclado el 2026-12-22). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
+- **Fase 6 empezada:** el lector de Datos Abiertos (`lib/datosAbiertos.ts`) está hecho y verificado contra los archivos reales en 5.3.0. Sigue el paso 2, la tabla `archivos_procesados`.
+- **Fase 1** en `main` desde 5.1.0 (PR #4) y 5.2.0 (PR #6, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI, con el directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
+- **El ticket filtrado está revocado (verificado el 2026-12-21).** El ticket que está en el `.env` local es el mismo que quedó en el historial público y ya no sirve: `licitaciones.json` responde `{"Codigo":203,"Mensaje":"Ticket no válido."}` y `api2.mercadopublico.cl` responde 401. Por eso `gitleaks` pasa a tener una excepción acotada a esos dos commits (`.gitleaks.toml`), en vez de reescribir el historial.
+- **Bloqueo principal: ya no es el ticket, es Supabase.** El ticket sigue haciendo falta para la ingesta en vivo de lo que está abierto (es la única fuente que entrega una licitación el mismo día que se publica), y hay que pedirlo en https://www.chilecompra.cl/api/ ("Pide tu ticket", con Clave Única) y guardarlo en los secretos de Vercel y de GitHub. Pero **el histórico completo, con ofertas y precios, está en Datos Abiertos y no necesita ticket** (ver Fase 6), así que lo que de verdad frena todo es que no hay base de datos conectada.
+- Los PR los mezcla el dueño del repo; el agente nunca los mezcla.
 
 Cada fase se hace en su propia rama + PR.
 
@@ -81,7 +83,27 @@ Cada paso dice **cómo se demuestra** que funciona.
 3. Ingesta (`lib/ingesta.ts`, cron cada hora) idempotente, con presupuesto por corrida (300), tope diario propio (8.000 de 10.000) y corte ante 429/5xx. → `tests/db.test.ts`: dos corridas no duplican, la tercera gasta 1 consulta, respeta presupuesto y tope. ✅
 4. Buscador sin registro: palabra (sin tildes), región, rubro, organismo, monto, fecha de cierre, estado y orden; un código exacto lleva a su ficha. → Test: "aseo" + Región del Biobío devuelve solo la abierta; el filtro por organismo devuelve solo la del organismo 7001; "cierra hasta" deja la que cierra en 7 días y no la de 14. ✅
 5. Ficha SEO `/licitacion/[codigo]` (base o, si no está, API en vivo con caché de 15 min), `sitemap.xml` con hasta 45.000 fichas, `robots.txt`. → Prueba local con API falsa: 200, título y canonical, `<script>` del nombre escapado, 3 visitas = 1 consulta, código inexistente o inválido = 404. ✅ `/organismo`, `/organismo/[codigo]`, `/rubro` y `/rubro/[codigo]`, con sus conteos y enlaces desde la ficha, en el sitemap. → Pruebas de base en CI (fichas y listados) y, sin base, las rutas responden 200 los índices y 404 las fichas. ✅ Lighthouse y Search Console: pendientes (necesitan el preview con datos).
-6. Compra Ágil: ChileCompra lanzó una **API Beta de Compra Ágil el 2026-05-22** ([anuncio](https://www.chilecompra.cl/2026/05/chilecompra-presenta-nueva-api-compra-agil-en-feria-de-estado-abierto-2026/)); endpoints y límites sin confirmar. → Siguiente paso: leer la sección Beta de https://www.chilecompra.cl/api/ y probar con el ticket.
+6. Compra Ágil: **contrato confirmado el 2026-12-21** en la "Guía de Uso API Compra Ágil v2", versión 3.0 de mayo 2026 (PDF enlazado desde https://www.chilecompra.gob.cl/api/). Es una API distinta de la de licitaciones, no una sección de la misma:
+
+   | Qué | Cómo |
+   |---|---|
+   | URL base | `https://api2.mercadopublico.cl` |
+   | Endpoints | `GET /v2/compra-agil` (listado paginado) y `GET /v2/compra-agil/{codigo}` (detalle) |
+   | Autenticación | Header `ticket: <ticket>`. **No va en la query string.** Sin él, 401 |
+   | Cuota | Diaria por ticket, según el tipo de ticket (la guía no da el número); al agotarla, 429 con `Retry-After`. El contador se reinicia por día calendario |
+   | Sincronización | `ttl_cambio_ms` (cambios en los últimos X ms) **o** `cambio_desde`/`cambio_hasta` (ISO-8601, excluyentes entre sí) |
+   | Otros filtros | `publicado_desde`/`publicado_hasta`, `estado` (`publicada`, `cerrada`, `desierta`, `cancelada`, `proveedor_seleccionado`, `oc_emitida`; admite coma), `region` (1 a 16, admite coma), `id` **o** `q` (excluyentes) |
+   | Paginación | `tamano_pagina` (por defecto 15, máximo 50) y `numero_pagina` (desde 1); la respuesta trae `payload.paginacion.total_paginas` y `total_resultados` |
+   | Orden | `ordenar_por=FechaUltimaModificacion` (por defecto) o `FechaPublicacion` |
+   | Respuesta | `{"success":"OK","trace":null,"payload":{...},"errors":null}`; el listado va en `payload.items[]` |
+   | Campos del listado | `codigo` (ej. `1057539-228-COT26`), `nombre`, `estado.codigo`/`glosa`, `convocatoria.estado_convocatoria` (1 = primer llamado, 2 = segundo), `fechas.fecha_publicacion`/`fecha_cierre`/`fecha_ultimo_cambio`, `montos.monto_disponible_clp`, `institucion.organismo_comprador`/`rut`/`region`/`nombre_region`, `resumen.total_ofertas_recibidas` |
+   | Campos del detalle | Lo anterior más `descripcion`, `entrega`, `presupuesto`, `productos_solicitados[]`, `proveedores_cotizando[]` (con `valor_neto`, `monto_total`, `productos_cotizados[]`) y `orden_compra.id_orden_compra` |
+
+   Limitaciones que advierte la propia guía: **no existe filtro por organismo** (hay que filtrar por `region` y después por `institucion.rut` en nuestra base); el estado `oc_emitida` no aparece en la práctica (la OC se detecta con `orden_compra.id_orden_compra`); y varios campos de `proveedores_cotizando[]` están documentados pero no confirmados en la respuesta real.
+
+   → **Probado el 2026-12-21 con el ticket del `.env`: responde 401 ("El ticket no existe, es inválido o no tiene permisos"), porque ese ticket está revocado.** Antes de implementar hay que tener el ticket nuevo y confirmar si sirve para api2 o si Compra Ágil exige uno aparte.
+
+   Implementación propuesta (cuando haya ticket): tabla propia `compras_agiles` (el modelo no calza con `licitaciones`: hay cotizaciones y llamados, no ofertas), ingesta incremental con `cambio_desde`/`cambio_hasta` desde la última corrida (barata: 1 consulta por página de 50), su propio contador en `consultas_api` porque la cuota es de otra API, y sección `/compra-agil` con buscador y ficha, enlazada desde el buscador de licitaciones.
 7. `privacidad`, `acerca-de`, `ads.txt` y AdSense migrados; `/index.html`, `/acerca-de.html` y `/privacidad.html` redirigen con 308. → Comprobado con `next start`. ✅
 
 **Puesta en marcha (manual, dueño del repo):**
@@ -167,6 +189,9 @@ Tres cosas que solo se ven en el código:
 | Tamaño | Licitaciones: ~14 MB comprimido, **233 MB de CSV** por mes. Órdenes de compra: ~66-110 MB comprimido, **515 MB de CSV** para los 21 días de diciembre de 2026 (unos 735 MB al mes) |
 | Actualización | El mes en curso se regenera a diario (el CSV de `oc-da/2026-12.zip` estaba fechado a las 07:16 del mismo día). Los meses viejos también cambian de fecha, así que hay que mirar `ETag` y `Last-Modified` para no reprocesar |
 | Rangos HTTP | **No sirven**: el servidor ignora `Range` y responde 200 con el archivo completo. No se puede leer solo la cola del ZIP |
+| Números | Separador decimal **siempre coma**, nunca separador de miles (comprobado sobre 150.000 filas de los dos CSV). Pero parte de los montos viene en **notación científica con coma** (`1,07e+08`), que es la fuente redondeando a dos o tres cifras significativas: el monto exacto se perdió en el origen |
+| Velocidad medida | Un mes de licitaciones (118.536 filas) en **3,4 s con 19 MB** de memoria; un mes de órdenes de compra (304.009 filas) en **8,2 s con 34 MB**. El histórico completo son minutos de CPU, no meses |
+| Rendimiento del filtro | En los 21 días de diciembre de 2026: 104.386 órdenes de compra, de las cuales **44.868 son Compra Ágil** (135.795 líneas), **todas** con código de producto UNSPSC y precio neto, sobre 7.916 productos distintos |
 
 **Lo que trae el CSV de licitaciones** (110 columnas): además de todo lo de la ficha, una fila **por línea de producto y por oferta**, con `NumeroOferentes`, `RutProveedor`, `NombreProveedor`, `MontoUnitarioOferta`, `Valor Total Ofertado`, `CantidadAdjudicada`, `MontoLineaAdjudica` y `Oferta seleccionada`. Es decir: **las ofertas perdedoras con su precio unitario**, que es justo lo que arma el "a qué precio se gana". También `CriteriosEvaluacion`, `FechaVisitaTerreno`, `CantidadReclamos` y `CodigoProductoONU`, que cubren el "ojo con" y el checklist.
 
@@ -176,14 +201,15 @@ Consecuencia: **el 90 % del panel sale de estos archivos y sin ticket.** Para li
 
 **El cuello de botella ya no es la cuota: es el almacenamiento.** Son del orden de 1 GB de CSV al mes entre los dos archivos, unos 12 GB al año, contra los 500 MB del plan gratis de Supabase. La regla de diseño que sale de ahí: **las filas crudas no se guardan.** La ingesta transforma y descarta.
 
-1. Corre en GitHub Actions, no en el PC de nadie: el runner baja el ZIP, lo lee en streaming y bota el archivo al terminar. Nada toca el equipo del dueño.
+1. Corre en GitHub Actions, no en el PC de nadie. Y no hace falta ni disco: el lector descomprime desde la respuesta HTTP en streaming, con 19 a 34 MB de memoria. **Nada se escribe en el equipo del dueño ni en el runner.**
 2. En Postgres solo quedan dos cosas: las licitaciones y compras **vigentes** (lo que el buscador ya guarda hoy) y **agregados** por `codigoProductoONU` × organismo × mes (cuántas observaciones, precio unitario mediano y sus cuartiles, cuántos proveedores, qué porcentaje del presupuesto se adjudicó). Un agregado pesa bytes; la fila cruda pesa kilobytes.
 3. Cada archivo procesado se anota con su `ETag`, para saltarse los meses que no cambiaron.
 4. El CSV se lee con un parser que respeta las comillas: hay `;` dentro de las descripciones, y partir por `;` desalinea las columnas. Comprobado: al partir a la bruta, aparecen códigos de licitación en la columna de `EsCompraAgil`.
+5. Los montos que vienen en notación científica se cuentan aparte: la fuente los redondeó a dos o tres cifras significativas, así que entran al agregado pero el agregado declara cuántos de sus datos son aproximados. Son el 2,0 % de los precios unitarios de las ofertas y cerca de un tercio de los montos estimados.
 
 **Pasos.** Los seis primeros **no necesitan ticket**: solo Supabase conectado. El ticket aparece recién en el paso 7 y para una sola cosa.
 
-1. `lib/datosAbiertos.ts`: lector en streaming de un ZIP de Datos Abiertos (descarga al disco temporal del runner, descomprime al vuelo, parser de CSV que respeta comillas, convierte de Latin-1 a UTF-8) que entrega filas y nunca carga el archivo en memoria. → Test con un ZIP de prueba de tres filas, una con `;` dentro de una descripción y otra con tildes: las columnas quedan alineadas y los acentos correctos.
+1. `lib/datosAbiertos.ts`: lector en streaming (descomprime el ZIP al vuelo con `zlib`, parser de CSV incremental que respeta comillas y saltos de línea dentro de un campo, convierte de Latin-1 a UTF-8) que entrega filas sin cargar nada en memoria ni escribir en disco. Entrega `string[]` y no objetos, porque son millones de filas y 110 claves por fila no se justifican. → **Hecho y verificado (5.3.0).** 19 pruebas: `;` dentro de comillas, tildes en Latin-1, comillas dobles, salto de línea dentro de un campo, CRLF, última fila sin salto, ZIP sin comprimir, ZIP con tamaños en cero y directorio central al final, archivo que no es ZIP, formatos numéricos y `ETag`. La prueba que más vale: **leer los mismos bytes en trozos de 1, 2, 3, 7, 13 y 64 bytes da exactamente el mismo resultado**, que es lo que demuestra que el parser es de verdad incremental. Contra los archivos reales: enero de licitaciones son 118.536 filas y 7.198 licitaciones en **3,4 s con 19 MB** de memoria; diciembre de órdenes de compra son 304.009 filas y 104.386 órdenes en **8,2 s con 34 MB**; **cero filas desalineadas** en los dos.
 2. Tabla `archivos_procesados` (`fuente`, `periodo`, `etag`, `filas`, `fecha`) y la regla de saltarse el mes cuyo `ETag` no cambió. → Dos corridas seguidas: la segunda no descarga nada y no inserta nada.
 3. Agregados de licitaciones: por `CodigoProductoONU` × organismo × mes, el precio unitario mediano con sus cuartiles, cuántas ofertas y cuántos proveedores, y qué porcentaje del presupuesto se adjudicó; además el `win rate` por `RutProveedor`. Se guardan los agregados, **no las filas**. → Test con datos de prueba: las medianas cuadran a mano y la base no crece con el número de filas leídas.
 4. Lo mismo para órdenes de compra, filtrando `EsCompraAgil = Si`, con el precio pagado por producto y los días entre `FechaEnvio` y `FechaAceptacion` como indicador de cómo paga el organismo. → Test equivalente; un mes real procesado en el runner termina dentro del límite de tiempo de Actions.
