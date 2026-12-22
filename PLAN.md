@@ -46,7 +46,7 @@ Problemas encontrados:
 4. **Alertas falsas:** las de cierre usan `setTimeout`; solo funcionan con la pestaña abierta.
 5. Sin búsqueda por palabra, región, rubro ni estado: hay que saber el código.
 6. Sin selector de tema Sistema/Claro/Oscuro (convención común).
-7. Bloqueo de clic derecho: no protege nada y molesta.
+7. Bloqueo de clic derecho **total**: no protege nada y molesta (rompe "abrir en otra pestaña", copiar el enlace y pegar en los campos). Repuesto en 5.4.0, pero acotado: ver la Fase 0, paso 5.
 8. Falta la base del repo: `CHANGELOG.md`, `AGENTS.md`/`CLAUDE.md`, `.github/` (changelog, tag, zizmor, gitleaks, Dependabot).
 
 ## 3. Arquitectura propuesta
@@ -73,7 +73,7 @@ Cada paso dice **cómo se demuestra** que funciona.
 2. Quitar EmailJS del navegador. **Cambio de enfoque:** en vez de un endpoint de correo (un relay con límite por IP en serverless sigue siendo abusable), las alertas de cierre se descargan como `.ics` con recordatorios y el resultado de adjudicación se muestra en pantalla. El correo real llega en la Fase 2 con cuentas. → `grep emailjs` vacío en `index.html` y `assets/`. ✅
 3. Escapar datos de la API (`textContent` en vez de HTML). → Prueba en Node con `Nombre = <img onerror>`: queda como texto en la celda. ✅
 4. Corregir IVA. → Total $119.000 da neto $100.000 e IVA $19.000 (prueba en Node). ✅
-5. Quitar bloqueo de clic derecho. ✅
+5. Quitar bloqueo de clic derecho. ✅ **Repuesto en 5.4.0 por pedido del dueño del repo y por la convención común de `AGENTS.md` ("toda web bloquea el menú contextual"), pero acotado:** sigue disponible sobre enlaces con destino y campos de texto, de modo que no rompe "abrir en otra pestaña", copiar el enlace, pegar ni el corrector. La decisión que sigue en pie es la otra mitad de la frase: **no protege nada**, así que en el cliente no va ningún secreto. → `tests/unidad.test.ts`: el menú se respeta sobre `a[href]`, `input`, `textarea`, `select` y `contenteditable`, y se bloquea en el resto, incluido el caso en que el objetivo del evento no sabe responder `closest`. ✅
 6. **Manual (dueño del repo):** rotar el ticket de ChileCompra, que está en el historial público de git (commit `4810d29`), y regenerar las claves de EmailJS (o borrar el servicio). → El ticket nuevo solo está en Vercel; el viejo devuelve error en la API. ✅ El viejo ya está revocado (verificado el 2026-12-21: `Codigo 203, Ticket no válido`). ❌ Falta pedir el ticket nuevo y cargarlo en Vercel, en los secretos de GitHub y en el `.env` local. EmailJS: sin verificar.
 7. Pendiente de verificar en navegador real: buscar una licitación en producción (preview de Vercel), descargar el `.ics` e importarlo en Google Calendar.
 
@@ -83,7 +83,8 @@ Cada paso dice **cómo se demuestra** que funciona.
 3. Ingesta (`lib/ingesta.ts`, cron cada hora) idempotente, con presupuesto por corrida (300), tope diario propio (8.000 de 10.000) y corte ante 429/5xx. → `tests/db.test.ts`: dos corridas no duplican, la tercera gasta 1 consulta, respeta presupuesto y tope. ✅
 4. Buscador sin registro: palabra (sin tildes), región, rubro, organismo, monto, fecha de cierre, estado y orden; un código exacto lleva a su ficha. → Test: "aseo" + Región del Biobío devuelve solo la abierta; el filtro por organismo devuelve solo la del organismo 7001; "cierra hasta" deja la que cierra en 7 días y no la de 14. ✅
 5. Ficha SEO `/licitacion/[codigo]` (base o, si no está, API en vivo con caché de 15 min), `sitemap.xml` con hasta 45.000 fichas, `robots.txt`. → Prueba local con API falsa: 200, título y canonical, `<script>` del nombre escapado, 3 visitas = 1 consulta, código inexistente o inválido = 404. ✅ `/organismo`, `/organismo/[codigo]`, `/rubro` y `/rubro/[codigo]`, con sus conteos y enlaces desde la ficha, en el sitemap. → Pruebas de base en CI (fichas y listados) y, sin base, las rutas responden 200 los índices y 404 las fichas. ✅ Lighthouse y Search Console: pendientes (necesitan el preview con datos).
-6. Compra Ágil: **contrato confirmado el 2026-12-21** en la "Guía de Uso API Compra Ágil v2", versión 3.0 de mayo 2026 (PDF enlazado desde https://www.chilecompra.gob.cl/api/). Es una API distinta de la de licitaciones, no una sección de la misma:
+6. Interfaz nueva (5.4.0). Regla de diseño: **el verde es el acento, no el fondo**; las superficies son neutras y el color aparece donde significa algo (la acción principal, el foco y el estado de una licitación). Cabecera fija y translúcida, encabezado destacado en la portada, buscador con el campo principal más grande, tarjetas con elevación, estado de la licitación coloreado por etapa y tablas con encabezado fijo. Los estilos en línea repartidos por las páginas pasaron a clases utilitarias, porque el mismo "texto chico y suave" aparecía con tres tamaños distintos. → Verificado: `npm run build` y `npm run typecheck` limpios, 28 pruebas en verde, CSS con llaves balanceadas y sin variables usadas sin definir, ninguna clase de los `.tsx` sin estilo, las rutas `/`, `/acerca-de`, `/privacidad`, `/organismo` y `/rubro` responden 200 contra `npm start` y el `contextmenu` viaja en el bundle del cliente. ❌ **No verificado en un navegador real** (esta sesión no tiene uno): falta mirar el tema claro, el oscuro y el móvil, y confirmar que el tema persiste al recargar.
+7. Compra Ágil: **contrato confirmado el 2026-12-21** en la "Guía de Uso API Compra Ágil v2", versión 3.0 de mayo 2026 (PDF enlazado desde https://www.chilecompra.gob.cl/api/). Es una API distinta de la de licitaciones, no una sección de la misma:
 
    | Qué | Cómo |
    |---|---|
@@ -104,7 +105,7 @@ Cada paso dice **cómo se demuestra** que funciona.
    → **Probado el 2026-12-21 con el ticket del `.env`: responde 401 ("El ticket no existe, es inválido o no tiene permisos"), porque ese ticket está revocado.** Antes de implementar hay que tener el ticket nuevo y confirmar si sirve para api2 o si Compra Ágil exige uno aparte.
 
    Implementación propuesta (cuando haya ticket): tabla propia `compras_agiles` (el modelo no calza con `licitaciones`: hay cotizaciones y llamados, no ofertas), ingesta incremental con `cambio_desde`/`cambio_hasta` desde la última corrida (barata: 1 consulta por página de 50), su propio contador en `consultas_api` porque la cuota es de otra API, y sección `/compra-agil` con buscador y ficha, enlazada desde el buscador de licitaciones.
-7. `privacidad`, `acerca-de`, `ads.txt` y AdSense migrados; `/index.html`, `/acerca-de.html` y `/privacidad.html` redirigen con 308. → Comprobado con `next start`. ✅
+8. `privacidad`, `acerca-de`, `ads.txt` y AdSense migrados; `/index.html`, `/acerca-de.html` y `/privacidad.html` redirigen con 308. → Comprobado con `next start`. ✅
 
 **Puesta en marcha (manual, dueño del repo):**
 1. Crear el proyecto en supabase.com (región São Paulo, plan gratis).

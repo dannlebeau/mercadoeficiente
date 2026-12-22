@@ -27,7 +27,7 @@ export default function AcercaDe() {
         ofertar, revisar bases o hacer reclamos, usa siempre{" "}
         <a href="https://www.mercadopublico.cl" target="_blank" rel="noopener">mercadopublico.cl</a>.
       </p>
-      <p style={{ marginBottom: 0 }}>
+      <p className="compacto">
         El monto neto y el IVA mostrados son un cálculo referencial (monto estimado / 1,19), no un valor oficial ni vinculante.
       </p>
     </section>

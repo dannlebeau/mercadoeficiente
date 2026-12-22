@@ -50,13 +50,16 @@ export default async function Inicio({ searchParams }: Props) {
 
   return (
     <>
-      <h1>Licitaciones públicas de Chile, gratis</h1>
-      <p className="intro">
-        Busca por palabra, región, rubro o monto entre las licitaciones de Mercado Público. Sin registro y sin planes de pago.
-        Si ya tienes el código (ej. 4547-54-LR24), escríbelo y vas directo a su ficha.
-      </p>
+      <section className="hero">
+        <p className="hero-marca">Datos de Mercado Público</p>
+        <h1>Licitaciones públicas de Chile, gratis</h1>
+        <p className="intro">
+          Busca por palabra, región, rubro o monto entre las licitaciones de Mercado Público. Sin registro y sin planes de pago.
+          Si ya tienes el código (ej. 4547-54-LR24), escríbelo y vas directo a su ficha.
+        </p>
+      </section>
 
-      <section className="tarjeta" aria-labelledby="titulo-buscador">
+      <section className="tarjeta tarjeta-busqueda" aria-labelledby="titulo-buscador">
         <h2 id="titulo-buscador">Buscar</h2>
         <form className="buscador" method="get" action="/" role="search">
           <div className="campo campo-q">
@@ -116,7 +119,7 @@ export default async function Inicio({ searchParams }: Props) {
           </div>
           <button className="boton" type="submit">Buscar</button>
         </form>
-        <p style={{ fontSize: "0.85rem", color: "var(--texto-suave)", margin: "12px 0 0" }}>
+        <p className="nota-buscador">
           El selector muestra los organismos que más publican. También puedes entrar por el{" "}
           <Link href="/organismo">directorio de organismos</Link> o por <Link href="/rubro">rubro</Link>.
         </p>
@@ -136,7 +139,7 @@ export default async function Inicio({ searchParams }: Props) {
             {resultados.total > POR_PAGINA ? ` · página ${pagina} de ${totalPaginas}` : ""}
           </h2>
           {resultados.filas.length === 0 ? (
-            <p>No hay resultados. Prueba con otras palabras, quita filtros o elige “Todas” en Estado.</p>
+            <p className="sin-resultados">No hay resultados. Prueba con otras palabras, quita filtros o elige "Todas" en Estado.</p>
           ) : (
             <ListaLicitaciones filas={resultados.filas} />
           )}
@@ -149,7 +152,7 @@ export default async function Inicio({ searchParams }: Props) {
         </section>
       ) : null}
 
-      <section className="tarjeta" style={{ marginTop: 32 }}>
+      <section className="tarjeta seccion-aparte">
         <h2>¿Cómo funciona una licitación pública en Chile?</h2>
         <p>
           Cuando un organismo del Estado necesita comprar bienes o contratar servicios sobre cierto monto, debe hacerlo mediante una

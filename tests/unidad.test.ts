@@ -4,6 +4,7 @@ import { debeProcesar, normalizarEtag } from "../lib/archivos.ts";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
 import { diaChile, fechaMercadoPublico, fechaParaApi } from "../lib/fechas.ts";
 import { generarIcs, textoIcs } from "../lib/ics.ts";
+import { permiteMenuContextual, SELECTOR_PERMITIDO } from "../lib/menuContextual.ts";
 import { filaDetalle } from "../lib/mercadoPublico.ts";
 import { desglosarIva } from "../lib/montos.ts";
 import { detalles } from "./datos-prueba.ts";

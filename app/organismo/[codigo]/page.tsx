@@ -55,7 +55,7 @@ export default async function PaginaOrganismo(props: Props) {
         <Link href="/">Buscador</Link> › <Link href="/organismo">Organismos</Link> › {o.nombre}
       </nav>
       <h1>Licitaciones de {o.nombre}</h1>
-      <p className="meta" style={{ marginBottom: 20 }}>
+      <p className="meta meta-ficha">
         <span className="etiqueta">{o.abiertas.toLocaleString("es-CL")} abiertas</span>
         <span>{o.total.toLocaleString("es-CL")} publicadas</span>
         {o.region && <span>{o.region}</span>}
@@ -74,7 +74,7 @@ export default async function PaginaOrganismo(props: Props) {
           <dt>Última publicación</dt>
           <dd>{formatearFechaChile(o.ultima_publicacion)}</dd>
         </dl>
-        <p style={{ fontSize: "0.85rem", color: "var(--texto-suave)", marginBottom: 0 }}>
+        <p className="nota compacto">
           El total acumulado suma los montos estimados que informó el organismo, no lo efectivamente adjudicado. Cuenta solo lo que
           esta plataforma tiene guardado.
         </p>
@@ -88,7 +88,7 @@ export default async function PaginaOrganismo(props: Props) {
           <>
             <ListaLicitaciones filas={abiertas.filas} mostrarOrganismo={false} />
             {abiertas.total > abiertas.filas.length && (
-              <p style={{ marginTop: 16 }}>
+              <p className="margen-arriba">
                 <Link className="boton boton-secundario" href={`/?organismo=${encodeURIComponent(o.codigo)}`}>
                   Ver las {abiertas.total.toLocaleString("es-CL")} abiertas en el buscador
                 </Link>
@@ -99,10 +99,10 @@ export default async function PaginaOrganismo(props: Props) {
       </section>
 
       {recientes.filas.length > 0 && (
-        <section aria-labelledby="titulo-recientes" style={{ marginTop: 32 }}>
+        <section aria-labelledby="titulo-recientes" className="seccion-aparte">
           <h2 id="titulo-recientes">Últimas publicadas</h2>
           <ListaLicitaciones filas={recientes.filas} mostrarOrganismo={false} />
-          <p style={{ marginTop: 16 }}>
+          <p className="margen-arriba">
             <Link className="boton boton-secundario" href={`/?organismo=${encodeURIComponent(o.codigo)}&estado=todas&orden=recientes`}>
               Ver el historial en el buscador
             </Link>
@@ -110,7 +110,7 @@ export default async function PaginaOrganismo(props: Props) {
         </section>
       )}
 
-      <p style={{ fontSize: "0.8rem", color: "var(--texto-suave)", marginTop: 32 }}>
+      <p className="nota seccion-aparte">
         Fuente: Dirección ChileCompra (API pública de Mercado Público).
       </p>
     </article>

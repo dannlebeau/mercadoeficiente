@@ -39,8 +39,8 @@ export function RecordatorioIcs(props: { codigo: string; nombre: string; organis
 
   return (
     <div>
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend style={{ fontWeight: 600 }}>Recordarme antes del cierre</legend>
+      <fieldset className="grupo-campos">
+        <legend>Recordarme antes del cierre</legend>
         <div className="casillas">
           {HORAS.map((h) => (
             <label key={h}>
@@ -53,7 +53,7 @@ export function RecordatorioIcs(props: { codigo: string; nombre: string; organis
       <button type="button" className="boton" onClick={descargar}>
         Agregar al calendario
       </button>
-      <p role="status" style={{ fontSize: "0.88rem", marginBottom: 0 }}>{mensaje}</p>
+      <p role="status" className="nota compacto">{mensaje}</p>
     </div>
   );
 }

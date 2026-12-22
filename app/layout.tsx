@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BloqueoMenu } from "@/components/BloqueoMenu";
 import { BotonTema } from "@/components/BotonTema";
 import { URL_SITIO } from "@/lib/sitio";
 import "./globals.css";
@@ -20,8 +21,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#1b5e20" },
-    { media: "(prefers-color-scheme: dark)", color: "#0f1610" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0c120f" },
   ],
 };
 
@@ -36,6 +37,8 @@ export default function Layout({ children }: { children: ReactNode }) {
         <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE}`} crossOrigin="anonymous" />
       </head>
       <body>
+        <BloqueoMenu />
+        <a className="salto-contenido" href="#contenido">Saltar al contenido</a>
         <header className="cabecera">
           <div className="contenedor">
             <Link href="/" className="marca">
@@ -53,7 +56,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </nav>
           </div>
         </header>
-        <main className="contenedor">{children}</main>
+        <main id="contenido" className="contenedor">{children}</main>
         <footer className="pie">
           <div className="contenedor">
             <a href="https://www.geopolis.cl" target="_blank" rel="noopener">
