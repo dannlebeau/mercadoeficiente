@@ -4,6 +4,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.2.2] - 2026-12-21
+
+### Changed
+
+- `PLAN.md`: la Fase 6 pasa a ser el panel dentro de Mercado Público para **licitaciones y Compra Ágil**, no solo Compra Ágil. El panel de licitaciones queda primero porque esos datos ya están en la base y sus tres pasos no necesitan ticket nuevo.
+- `PLAN.md`: "Próximo paso" distingue lo que se puede hacer solo con Supabase conectado de lo que espera el ticket.
+- `PLAN.md`: en la tabla de competencia, la debilidad de oferente.cl queda verificada en su código: su patrón de detección exige `-COT` y por eso no muestra nada en una licitación.
+
+### Added
+
+- `PLAN.md`: arquitectura de la extensión de oferente.cl leída de la copia instalada (versión 1.1.2): permisos reales (`alarms`, `notifications`, `storage`, sin `tabs` ni `cookies`), `host_permissions` solo sobre su propio dominio, autenticación por cookie de sesión del sitio en vez de token en la extensión, endpoints, patrón de detección y ritmo de las alarmas. Se documenta la arquitectura y los permisos; no se copia su código.
+- `PLAN.md`: tres hallazgos que solo se ven en el código: que no cubre licitaciones, que sí lee la cookie `access_token_ccr` del portal aunque la ficha de la tienda lo niegue (decodifica el JWT y solo usa la hora de vencimiento, que es lo que declara su política de privacidad), y que el llenado del formulario es automático y abre pestañas en segundo plano.
+
 ## [5.2.1] - 2026-12-21
 
 ### Added
@@ -96,6 +109,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2
 [5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.3...v5.1.0
