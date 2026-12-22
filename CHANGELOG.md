@@ -4,18 +4,16 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
-## [5.9.0] - 2026-12-22
+## [5.10.0] - 2026-12-22
 
 ### Added
 
-- `lib/cargaHistorica.ts`: `cargarHistorico` recorre los meses hacia atrás desde el actual hasta `desde` y corta cuando se acaba el tiempo (se mira antes de abrir cada mes, nunca a la mitad de uno). No guarda estado propio: el avance es `archivos_procesados`, así que un mes con el mismo `ETag` se salta sin leer su cuerpo y la corrida siguiente retoma sola. Un 404 (mes no publicado) se cuenta aparte y un error en un mes no frena a los demás.
-- `scripts/cargaHistorica.ts` (licitaciones y órdenes de compra de Compra Ágil) y `npm run carga-historica` (variables `HISTORICO_DESDE`, por defecto 2022-1, y `HISTORICO_LIMITE_MIN`, por defecto 300).
-- `.github/workflows/carga-historica.yml`: diario y a mano, solo con `DATABASE_URL` (no usa el ticket), sin dos corridas a la vez. Se salta con un aviso si falta el secreto.
-- Pruebas: dos corridas parciales dejan en `archivos_procesados` lo mismo que una completa, el mes ya cargado se salta, el 404 no es error y un error no frena el resto.
+- `GET /api/panel/[codigo]` y `lib/panel.ts`: resumen de una licitación (nombre, estado, organismo, monto, cierre, hasta 20 productos) armado desde la misma ficha que `/licitacion/[codigo]`, así que los números coinciden. Código inválido responde 400, inexistente 404. Sin CORS, sin cookies y sin secretos.
+- `extension/`: extensión Manifest V3 (carga descomprimida). `host_permissions` solo sobre `www.mercadoeficiente.cl`, sin `cookies` ni `scripting`; el service worker hace la consulta y el script de contenido en `*.mercadopublico.cl` solo envía el código detectado y pinta el panel en un shadow DOM con `textContent`.
 
-### Changed
+### Notes
 
-- `PLAN.md`: paso 5 de la Fase 6 hecho; queda enchufar las órdenes de compra (paso 4) y verificar las columnas contra un encabezado real.
+- Todavía no incluye agregados de precios: dependen de los PR #15 a #17 sin mezclar. Se suman en un cambio posterior.
 
 ## [5.6.0] - 2026-12-22
 
@@ -177,7 +175,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
-[5.8.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.7.0...v5.8.0
+[5.10.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.9.0...v5.10.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0

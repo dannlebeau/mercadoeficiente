@@ -199,12 +199,13 @@ test("agregarMes: el resultado no crece con el número de filas, solo con los gr
   assert.equal(r.proveedores.length, 1);
 });
 
-test("carga histórica: leerMes y mesAnterior", async () => {
-  const { leerMes, mesAnterior } = await import("../lib/cargaHistorica.ts");
-  assert.deepEqual(leerMes("2022-1"), { anio: 2022, mes: 1 });
-  assert.deepEqual(leerMes(" 2022-01 "), { anio: 2022, mes: 1 });
-  assert.throws(() => leerMes("2022-13"));
-  assert.throws(() => leerMes("enero"));
-  assert.deepEqual(mesAnterior({ anio: 2026, mes: 1 }), { anio: 2025, mes: 12 });
-  assert.deepEqual(mesAnterior({ anio: 2026, mes: 5 }), { anio: 2026, mes: 4 });
+test("armarPanel resume la ficha con los mismos montos que la página", async () => {
+  const { armarPanel } = await import("../lib/panel.ts");
+  const [codigo, detalle] = Object.entries(detalles())[0];
+  const p = armarPanel(codigo, { detalle, fuente: "base", actualizado: new Date("2026-12-01T12:00:00Z") }, "https://x.cl");
+  assert.equal(p.codigo, codigo);
+  assert.equal(p.url, `https://x.cl/licitacion/${encodeURIComponent(codigo)}`);
+  assert.equal(p.montoTotal, detalle.MontoEstimado ? desglosarIva(detalle.MontoEstimado).total : null);
+  assert.equal(p.actualizado, "2026-12-01T12:00:00.000Z");
+  assert.ok(p.items.length <= 20);
 });
