@@ -6,7 +6,7 @@ Estado (2026-12-21):
 - **Fase 0** hecha (5.0.2) y en `main` desde 5.0.3 (PR #3, mezclado el 2026-12-22). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
 - **Fase 1** en `main` desde 5.1.0 (PR #4) y 5.2.0 (PR #6, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI, con el directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
 - **El ticket filtrado está revocado (verificado el 2026-12-21).** El ticket que está en el `.env` local es el mismo que quedó en el historial público y ya no sirve: `licitaciones.json` responde `{"Codigo":203,"Mensaje":"Ticket no válido."}` y `api2.mercadopublico.cl` responde 401. Por eso `gitleaks` pasa a tener una excepción acotada a esos dos commits (`.gitleaks.toml`), en vez de reescribir el historial.
-- **Bloqueo principal, y es manual:** sin un ticket válido no hay datos. La ingesta no puede correr, el buscador queda vacío y el directorio también. Hay que pedir un ticket nuevo en https://www.chilecompra.cl/api/ ("Pide tu ticket", con Clave Única), guardarlo en los secretos de Vercel y de GitHub, y actualizar el `.env` local. No se commitea.
+- **Bloqueo principal: ya no es el ticket, es Supabase.** El ticket sigue haciendo falta para la ingesta en vivo de lo que está abierto (es la única fuente que entrega una licitación el mismo día que se publica), y hay que pedirlo en https://www.chilecompra.cl/api/ ("Pide tu ticket", con Clave Única) y guardarlo en los secretos de Vercel y de GitHub. Pero **el histórico completo, con ofertas y precios, está en Datos Abiertos y no necesita ticket** (ver Fase 6), así que lo que de verdad frena todo es que no hay base de datos conectada.
 - Los PR los mezcla el dueño del repo; el agente nunca los mezcla.
 
 Cada fase se hace en su propia rama + PR.
@@ -121,7 +121,7 @@ Cada paso dice **cómo se demuestra** que funciona.
 5. Telegram y Web Push. → Mensaje de prueba recibido en ambos.
 
 ### Fase 3 — Inteligencia de mercado gratis
-1. Carga histórica desde Datos Abiertos (licitaciones + órdenes de compra). → Conteos por mes cuadran con los publicados por ChileCompra (±1%).
+1. Carga histórica desde Datos Abiertos (licitaciones + órdenes de compra). **El contrato de esos archivos quedó verificado el 2026-12-21 y está en la Fase 6**, que es donde se implementa el lector; aquí queda lo que se construye encima. → Conteos por mes cuadran con los publicados por ChileCompra (±1%).
 2. Ficha de organismo: cuánto compra, qué, a quién. Ficha de proveedor: qué gana, dónde, win rate. → Comparar 3 casos a mano contra mercadopublico.cl.
 3. Historial de precios por producto (UNSPSC) desde órdenes de compra. → Gráfico de un producto común (resma de papel) con valores verificables.
 4. Plan Anual de Compras por organismo, si la fuente lo permite. → Fuente confirmada en este PLAN.
@@ -166,39 +166,52 @@ Tres cosas que solo se ven en el código:
 |---|---|---|
 | Licitación: organismo, montos, fechas, ítems, estado | Nuestra tabla `licitaciones` + `items` | **Sí, hoy.** Es la ficha que ya existe |
 | Licitación: cuánto compra este organismo, a quién, con qué frecuencia | Agregados de `/organismo/[codigo]`, ya escritos | **Sí, hoy** |
-| Compra Ágil: a qué precio se gana (rango) | `proveedores_cotizando[].valor_neto` de las cerradas + quién quedó con la OC | Sí, en el detalle de la API v2. **Es el dato central** |
-| Compra Ágil: cuánto se pagó por cada producto | `productos_cotizados[]` del ganador, por UNSPSC | Sí, en el detalle |
+| Licitación: a qué precio se gana (rango) | `MontoUnitarioOferta` de **todas** las ofertas, ganadoras y perdedoras | **Sí**, desde Datos Abiertos y sin ticket |
+| Compra Ágil: a qué precio se gana (rango) | El precio pagado sale de las OC; las cotizaciones perdedoras, de `proveedores_cotizando[]` | Parcial sin ticket, completo con él |
+| Compra Ágil: cuánto se pagó por cada producto | `codigoProductoONU` + `precioNeto` de las OC con `EsCompraAgil = Si` | **Sí**, desde Datos Abiertos y sin ticket |
 | Quién ganó compras parecidas y a cuánto | Lo mismo, agrupado por producto y organismo | Sí |
 | Cómo compra ese organismo (% del presupuesto que adjudica, si gana la más barata, días hasta la OC) | Agregados por `institucion.rut` sobre las cerradas | Sí |
 | Probabilidad de ganar | Histórico cruzado con el RUT del proveedor | Sí, pero exige que el usuario diga su RUT |
-| Primer o segundo llamado | `convocatoria.estado_convocatoria` | Sí, en el listado |
+| Ojo con / checklist (visita a terreno, muestras, experiencia) | `FechaVisitaTerreno`, `CriteriosEvaluacion` y reglas de texto sobre la descripción | **Sí**, desde Datos Abiertos |
 | Ojo con / checklist (visita a terreno, muestras, experiencia) | Reglas de texto sobre `descripcion` y `presupuesto` | Sí, hay que escribir las reglas |
 | Si puedes cotizar (habilidad, inscripción) | Registro de Proveedores | **No.** Otra fuente |
-| Cómo paga el organismo (días de pago, reclamos) | Datos de pago de ChileCompra | **No.** Otra fuente |
+| Cómo paga el organismo (días de pago) | `FormaPago` y los días entre `FechaEnvio` y `FechaAceptacion` de sus OC | **Sí**, aproximado, desde Datos Abiertos |
 
-**El cuello de botella es el histórico de Compra Ágil, no el panel.** El dato de precio vive en el **detalle**, una consulta por compra. Según las cifras que publica oferente.cl (a verificar contra ChileCompra antes de usarlas; no se republican), hay del orden de 1,7 millones de Compras Ágiles cerradas desde 2025, unas 2.400 al día. De ahí:
+**El histórico no sale de la API: sale de Datos Abiertos, y es mejor de lo que esperábamos.** Verificado el 2026-12-21 contra https://datos-abiertos.chilecompra.cl/ y sus archivos en `transparenciachc.blob.core.windows.net`. Esto reemplaza al análisis de cuota que antes mandaba en esta fase: para el histórico **no se necesita ticket**.
 
-- **Hacia adelante es barato:** ~2.400 detalles al día más ~90 páginas de listado ≈ 2.500 consultas, alrededor de un cuarto de una cuota de 10.000. Sostenible desde el día uno.
-- **Hacia atrás es inviable entero:** 1,7 millones de detalles ≈ 169 días de cuota completa, sin dejar nada para la ingesta diaria. El histórico no se baja, se construye.
-- **Las licitaciones no tienen este problema**, porque su ingesta ya corre y la ficha ya está escrita. Por eso el panel parte por ellas.
+| Qué | Cómo |
+|---|---|
+| Licitaciones | `https://transparenciachc.blob.core.windows.net/lic-da/{año}-{mes}.zip` |
+| Órdenes de compra | `https://transparenciachc.blob.core.windows.net/oc-da/{año}-{mes}.zip` |
+| Periodo | Un archivo por mes, de 1 a 12; el 13 da 404 |
+| Contenido | Un solo CSV por ZIP, separado por `;`, con campos entre comillas y **codificado en Latin-1**, no UTF-8 |
+| Tamaño | Licitaciones: ~14 MB comprimido, **233 MB de CSV** por mes. Órdenes de compra: ~66-110 MB comprimido, **515 MB de CSV** para los 21 días de diciembre de 2026 (unos 735 MB al mes) |
+| Actualización | El mes en curso se regenera a diario (el CSV de `oc-da/2026-12.zip` estaba fechado a las 07:16 del mismo día). Los meses viejos también cambian de fecha, así que hay que mirar `ETag` y `Last-Modified` para no reprocesar |
+| Rangos HTTP | **No sirven**: el servidor ignora `Range` y responde 200 con el archivo completo. No se puede leer solo la cola del ZIP |
 
-Dos atajos para el histórico de Compra Ágil, en este orden:
+**Lo que trae el CSV de licitaciones** (110 columnas): además de todo lo de la ficha, una fila **por línea de producto y por oferta**, con `NumeroOferentes`, `RutProveedor`, `NombreProveedor`, `MontoUnitarioOferta`, `Valor Total Ofertado`, `CantidadAdjudicada`, `MontoLineaAdjudica` y `Oferta seleccionada`. Es decir: **las ofertas perdedoras con su precio unitario**, que es justo lo que arma el "a qué precio se gana". También `CriteriosEvaluacion`, `FechaVisitaTerreno`, `CantidadReclamos` y `CodigoProductoONU`, que cubren el "ojo con" y el checklist.
 
-1. **Datos Abiertos antes que la API.** La Compra Ágil termina en orden de compra, y los archivos masivos de OC de ChileCompra (ya previstos en la Fase 3) traen monto y proveedor adjudicado sin gastar cuota. Si traen el detalle por línea, el "cuánto se pagó por este producto" y el "quién ganó" salen gratis para todo el histórico. Lo que los archivos **no** pueden dar son las cotizaciones perdedoras, que son las que arman el rango de precio ganador: eso sigue siendo API.
-2. **Relleno dirigido con `q`.** La API no filtra por organismo, pero sí acepta `q`. En vez de bajar el histórico completo, se rellena por rubro: primero los productos más comprados, hasta tener del orden de 50 observaciones por producto. Así el panel sirve de verdad en un puñado de rubros desde la primera semana, en vez de estar flaco en todos.
+**Lo que trae el CSV de órdenes de compra** (79 columnas): una fila por línea de la OC, con la bandera **`EsCompraAgil`** (`Si`/`No`/`NA`), `codigoProductoONU`, `cantidad`, `precioNeto`, `totalLineaNeto`, `NombreProveedor`, `FormaPago`, `TipoDespacho`, `PromedioCalificacion` y `CodigoLicitacion`, que amarra la OC con su licitación. Las OC de Compra Ágil llevan código `…-PC26`, distinto del `…-COT26` del proceso.
 
-**Pasos.** Los tres primeros no necesitan ticket nuevo y se pueden hacer apenas Supabase esté conectado:
+Consecuencia: **el 90 % del panel sale de estos archivos y sin ticket.** Para licitaciones queda completo, ofertas perdedoras incluidas. Para Compra Ágil queda el ganador y el precio pagado por producto; lo único que sigue exigiendo la API v2 son las **cotizaciones perdedoras** de Compra Ágil, que afinan el rango pero no son imprescindibles para abrir.
 
-1. `GET /api/panel/[codigo]`: un JSON con lo que sabemos de una licitación, derivado de la ficha y de los agregados de organismo que ya existen, con límite por IP, `Access-Control-Allow-Origin` acotado y cita a la Dirección ChileCompra. → Responde en menos de 300 ms con la base caliente; un código inválido da 404 sin tocar la base.
-2. Extensión Manifest V3, sin framework, con el mismo patrón de oferente: `content_script` en `https://*.mercadopublico.cl/*`, `host_permissions` solo sobre `mercadoeficiente.cl`, nada de `cookies` ni `scripting`, y el panel en un `shadow DOM` para no pelear con los estilos del portal. Detecta el código con `PATRON_CODIGO`, que ya cubre licitaciones y Compra Ágil. → Carga descomprimida en Brave y en Chrome sobre una licitación real y muestra los mismos números que `/licitacion/[codigo]`.
-3. Fallback sin extensión: la misma información en la página pública y un enlace "ver en Mercado Eficiente" que el panel ofrece. → La ficha pública ya existe; basta el enlace y que el `sitemap.xml` la tenga.
-4. Confirmar la cuota real de `api2` con el ticket nuevo (la guía no da el número) y si el mismo ticket sirve para las dos APIs. → Una consulta de listado con `tamano_pagina=1`, y leer las cabeceras de cuota y el `Retry-After` de un 429.
-5. Revisar si los archivos de OC de Datos Abiertos traen las Compras Ágiles con sus líneas y precios. → Bajar un mes, contar cuántas OC tienen código `*-COT26` y si traen producto y valor unitario. **Esto no necesita ticket y decide si el histórico cuesta meses o es gratis.**
-6. Tablas `compras_agiles`, `compras_agiles_productos` y `compras_agiles_cotizaciones`, con contador propio en `consultas_api`. → Migración en base vacía en CI; dos corridas no duplican.
-7. Ingesta incremental con `cambio_desde`/`cambio_hasta`, más una cola de relleno dirigido por rubro con `q`, ambas bajo el mismo presupuesto diario. → Test con API falsa: respeta el presupuesto, corta ante 429 y retoma donde quedó.
-8. Vistas de agregados por producto y por organismo (rango de precio ganador, mediana adjudicada sobre presupuesto). → Test con datos de prueba; cada número viene con su `n` y nunca se muestra con menos de 5 observaciones.
-9. Páginas públicas `/compra-agil`, `/compra-agil/[codigo]` y `/compra-agil/producto/[unspsc]` ("cuánto se paga por X"), sin cuenta. → Prueba local como el resto de las fichas; en el `sitemap.xml`. Esto es lo que oferente deja detrás de un login y es la parte que trae tráfico orgánico.
-10. El panel del paso 1 pasa a responder también las Compras Ágiles, con el precio ganador. → El mismo endpoint, probado con los dos tipos de código.
+**El cuello de botella ya no es la cuota: es el almacenamiento.** Son del orden de 1 GB de CSV al mes entre los dos archivos, unos 12 GB al año, contra los 500 MB del plan gratis de Supabase. La regla de diseño que sale de ahí: **las filas crudas no se guardan.** La ingesta transforma y descarta.
+
+1. Corre en GitHub Actions, no en el PC de nadie: el runner baja el ZIP, lo lee en streaming y bota el archivo al terminar. Nada toca el equipo del dueño.
+2. En Postgres solo quedan dos cosas: las licitaciones y compras **vigentes** (lo que el buscador ya guarda hoy) y **agregados** por `codigoProductoONU` × organismo × mes (cuántas observaciones, precio unitario mediano y sus cuartiles, cuántos proveedores, qué porcentaje del presupuesto se adjudicó). Un agregado pesa bytes; la fila cruda pesa kilobytes.
+3. Cada archivo procesado se anota con su `ETag`, para saltarse los meses que no cambiaron.
+4. El CSV se lee con un parser que respeta las comillas: hay `;` dentro de las descripciones, y partir por `;` desalinea las columnas. Comprobado: al partir a la bruta, aparecen códigos de licitación en la columna de `EsCompraAgil`.
+
+**Pasos.** Los seis primeros **no necesitan ticket**: solo Supabase conectado. El ticket aparece recién en el paso 7 y para una sola cosa.
+
+1. `lib/datosAbiertos.ts`: lector en streaming de un ZIP de Datos Abiertos (descarga al disco temporal del runner, descomprime al vuelo, parser de CSV que respeta comillas, convierte de Latin-1 a UTF-8) que entrega filas y nunca carga el archivo en memoria. → Test con un ZIP de prueba de tres filas, una con `;` dentro de una descripción y otra con tildes: las columnas quedan alineadas y los acentos correctos.
+2. Tabla `archivos_procesados` (`fuente`, `periodo`, `etag`, `filas`, `fecha`) y la regla de saltarse el mes cuyo `ETag` no cambió. → Dos corridas seguidas: la segunda no descarga nada y no inserta nada.
+3. Agregados de licitaciones: por `CodigoProductoONU` × organismo × mes, el precio unitario mediano con sus cuartiles, cuántas ofertas y cuántos proveedores, y qué porcentaje del presupuesto se adjudicó; además el `win rate` por `RutProveedor`. Se guardan los agregados, **no las filas**. → Test con datos de prueba: las medianas cuadran a mano y la base no crece con el número de filas leídas.
+4. Lo mismo para órdenes de compra, filtrando `EsCompraAgil = Si`, con el precio pagado por producto y los días entre `FechaEnvio` y `FechaAceptacion` como indicador de cómo paga el organismo. → Test equivalente; un mes real procesado en el runner termina dentro del límite de tiempo de Actions.
+5. Workflow de carga histórica, que recorre los meses hacia atrás desde el actual y se detiene cuando se acaba el tiempo, para retomar en la corrida siguiente. → Dos corridas parciales dejan el mismo resultado que una completa.
+6. `GET /api/panel/[codigo]` y la extensión Manifest V3: `content_script` en `https://*.mercadopublico.cl/*`, `host_permissions` solo sobre `mercadoeficiente.cl`, sin `cookies` ni `scripting`, panel en un `shadow DOM`, código detectado con `PATRON_CODIGO`, que ya cubre licitaciones y Compra Ágil. → Cargada descomprimida en Brave y en Chrome sobre una licitación real, muestra los mismos números que `/licitacion/[codigo]`; un código inválido no pinta nada.
+7. Solo ahora el ticket: las **cotizaciones perdedoras** de Compra Ágil, que únicamente están en `proveedores_cotizando[]` del detalle de la API v2. Ingesta incremental con `cambio_desde`/`cambio_hasta` y contador propio en `consultas_api`. → Test con API falsa: respeta el presupuesto, corta ante 429 y retoma donde quedó.
+8. Páginas públicas `/compra-agil`, `/compra-agil/[codigo]` y `/producto/[unspsc]` ("cuánto se paga por X", con licitaciones y Compra Ágil juntas), sin cuenta. → Prueba local como el resto de las fichas; en el `sitemap.xml`. Cada número se muestra con su `n` y nunca con menos de 5 observaciones. Esto es lo que oferente deja detrás de un login.
 
 **Lo que no se hace, y es deliberado:** llenar el formulario de oferta del portal ni abrir pestañas con él. Aunque oferente nunca envía la cotización ni marca la declaración jurada, esa parte toca la sesión de un proveedor en un portal de compras públicas, es la que puede costar la cuenta de desarrollador, y no aporta ningún dato. Nuestro panel informa y no escribe nada en Mercado Público.
 
@@ -206,14 +219,15 @@ Dos atajos para el histórico de Compra Ágil, en este orden:
 
 - **Cuota de la API** y cambios de formato de ChileCompra → caché, Datos Abiertos, monitoreo de la ingesta.
 - **Costos** si el tráfico crece (Supabase, correo, IA) → topes duros y página de transparencia.
+- **Volumen de Datos Abiertos**: ~1 GB de CSV al mes entre licitaciones y órdenes de compra, unos 12 GB al año, contra 500 MB del plan gratis de Supabase → la ingesta guarda agregados y descarta las filas crudas; el procesamiento vive en el runner de Actions, no en la base.
 - **Términos de uso**: solo datos públicos de ChileCompra. No copiar contenido ni datos procesados de la competencia.
 - **Datos personales** (correos de usuarios) → política de privacidad actualizada (Ley 19.628 y Ley 21.719).
 - **Tiempo de un solo desarrollador** → fases cortas, cada una deja algo usable.
 
 ## 6. Próximo paso
 
-Con las fases 0 y 1 en `main`, lo que sigue depende del dueño del repo: **ticket nuevo y Supabase conectado**. Sin eso no hay datos y ninguna fase avanza.
+Con las fases 0 y 1 en `main`, lo que falta para que el sitio tenga datos es **conectar Supabase**. El ticket nuevo también hace falta, pero solo para lo que está abierto hoy: el histórico con ofertas y precios sale de Datos Abiertos sin ticket.
 
 El orden propuesto es **Fase 6 antes que la Fase 2**: el panel dentro de Mercado Público es lo que hoy nadie da gratis para licitaciones, se apoya en la ingesta y las fichas que ya existen, y sus páginas públicas traen tráfico orgánico, mientras que las alertas de la Fase 2 exigen cuentas y correo.
 
-Dentro de la Fase 6, **los pasos 1 a 3 (el panel de licitaciones) no necesitan ticket nuevo**: solo que Supabase esté conectado, porque los datos de licitaciones ya los tenemos. El paso 5 (ver si las OC de Datos Abiertos traen el histórico de Compra Ágil sin gastar cuota) tampoco lo necesita y decide si esa mitad cuesta meses o es gratis. Lo demás espera el ticket.
+Dentro de la Fase 6, **los pasos 1 a 6 no necesitan ticket**: el lector de Datos Abiertos, los agregados de licitaciones y de Compra Ágil, el endpoint del panel y la extensión. El ticket aparece recién en el paso 7, y solo para las cotizaciones perdedoras de Compra Ágil, que afinan el rango de precio pero no hacen falta para abrir.
