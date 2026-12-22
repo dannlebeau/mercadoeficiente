@@ -2,6 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { agregadosOrdenesDeProducto, diasDeOrganismo, procesarMesOrdenes } from "../lib/agregadosOrdenes.ts";
 import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
@@ -25,7 +26,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql", "005_agregados_ordenes.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
@@ -270,6 +271,30 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     // Con 600 veces más filas la base guarda lo mismo: una fila por grupo.
     await procesarMes(sql, tabla(3600), 2026, 2);
     const [{ n }] = await sql<{ n: string }[]>`select count(*) as n from agregados_licitaciones where anio = 2026 and mes = 2`;
+    assert.equal(Number(n), 1);
+  });
+
+  test("agregados de órdenes de Compra Ágil: reprocesar no duplica y la base no crece con las filas", async () => {
+    const enc = ["Codigo", "CodigoOrganismo", "codigoProductoONU", "RutSucursal", "precioNeto", "totalLineaNeto", "EsCompraAgil", "FechaEnvio", "FechaAceptacion"];
+    const tabla = (n: number) => {
+      async function* filas() {
+        for (let i = 0; i < n; i++) yield [`${i % 3}-1-PC26`, "ORG1", "14111507", i % 2 ? "1-9" : "2-7", String(100 + (i % 3) * 100), "100", i % 5 === 4 ? "No" : "Si", "2026-12-01T00:00:00", "2026-12-03T00:00:00"];
+      }
+      return { columnas: enc, indice: indiceColumnas(enc), filas: filas() };
+    };
+    await procesarMesOrdenes(sql, tabla(10), 2026, 12, '"o1"');
+    await procesarMesOrdenes(sql, tabla(10), 2026, 12, '"o1"'); // mismo mes otra vez
+    const a = await agregadosOrdenesDeProducto(sql, "14111507", "ORG1");
+    assert.equal(a.length, 1);
+    assert.equal(a[0].lineas, 8); // 2 de las 10 son EsCompraAgil = No
+    assert.equal(a[0].precioMediana, 200);
+    assert.equal(a[0].proveedores, 2);
+    const d = await diasDeOrganismo(sql, "ORG1");
+    assert.equal(d.length, 1);
+    assert.equal(d[0].diasMediana, 2);
+    assert.equal((await obtenerArchivo(sql, "ordenes", 2026, 12))?.filas, 10);
+    await procesarMesOrdenes(sql, tabla(3600), 2026, 11);
+    const [{ n }] = await sql<{ n: string }[]>`select count(*) as n from agregados_ordenes where anio = 2026 and mes = 11`;
     assert.equal(Number(n), 1);
   });
 });

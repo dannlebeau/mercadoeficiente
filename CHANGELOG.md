@@ -4,6 +4,18 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.8.0] - 2026-12-22
+
+### Added
+
+- `db/migraciones/005_agregados_ordenes.sql`: tablas `agregados_ordenes` (por `codigoProductoONU` x organismo x mes, solo Compra Ágil: líneas, órdenes, proveedores, mediana y cuartiles del `precioNeto`, precios aproximados y suma de `totalLineaNeto`) y `dias_ordenes` (por organismo y mes: mediana y percentil 75 de los días entre `FechaEnvio` y `FechaAceptacion`, una vez por orden). Solo agregados, nunca filas crudas. Se numera 005 porque el PR #15 toma la 004.
+- `lib/agregadosOrdenes.ts`: `agregarMesOrdenes` recorre la tabla del lector una sola vez y deja pasar solo `EsCompraAgil = Si` (`No`, `NA` y lo ilegible quedan fuera), `guardarMesOrdenes` reemplaza el mes en una transacción, `procesarMesOrdenes` guarda y recién entonces anota el mes en `archivos_procesados` con la fuente `ordenes`, y `agregadosOrdenesDeProducto` / `diasDeOrganismo` leen.
+- Pruebas: filtro de Compra Ágil, cuartiles, totales y días cuadrados a mano, y en base real que reprocesar un mes no duplica y que la base no crece con las filas leídas.
+
+### Changed
+
+- `PLAN.md`: paso 4 de la Fase 6 hecho, con lo que quedó sin verificar.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
@@ -164,6 +176,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.8.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.7.0...v5.8.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
