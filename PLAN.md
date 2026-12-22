@@ -4,7 +4,7 @@ Objetivo: que Mercado Eficiente sea **la** plataforma de acceso gratuito a licit
 
 Estado (2026-12-21):
 - **Fase 0** hecha (5.0.2) y en `main` desde 5.0.3 (PR #3, mezclado el 2026-12-22). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
-- **Fase 1** en `main` desde 5.1.0 (PR #4, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI. El directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre van en 5.2.0. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
+- **Fase 1** en `main` desde 5.1.0 (PR #4) y 5.2.0 (PR #6, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI, con el directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
 - **El ticket filtrado está revocado (verificado el 2026-12-21).** El ticket que está en el `.env` local es el mismo que quedó en el historial público y ya no sirve: `licitaciones.json` responde `{"Codigo":203,"Mensaje":"Ticket no válido."}` y `api2.mercadopublico.cl` responde 401. Por eso `gitleaks` pasa a tener una excepción acotada a esos dos commits (`.gitleaks.toml`), en vez de reescribir el historial.
 - **Bloqueo principal, y es manual:** sin un ticket válido no hay datos. La ingesta no puede correr, el buscador queda vacío y el directorio también. Hay que pedir un ticket nuevo en https://www.chilecompra.cl/api/ ("Pide tu ticket", con Clave Única), guardarlo en los secretos de Vercel y de GitHub, y actualizar el `.env` local. No se commitea.
 - Los PR los mezcla el dueño del repo; el agente nunca los mezcla.
@@ -13,7 +13,7 @@ Cada fase se hace en su propia rama + PR.
 
 ---
 
-## 1. Competencia (análisis del 2026-11-17, solo páginas públicas)
+## 1. Competencia (análisis del 2026-11-17, solo páginas públicas; oferente.cl revisado el 2026-12-21)
 
 | Sitio | Gratis | Pago | Fuerte en | Débil en |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ Cada fase se hace en su propia rama + PR.
 | ialicitaciones.com | No (prueba 7-14 días) | 29/99/299 €/mes | IA: memorias técnicas, % de baja estimado | Plataforma española, cobra en EUR |
 | licitamos.cl | No | UF 1,5 / 2,5 / 5,5 + IVA | Gestión de equipo: etapas, bóveda, calendario .ics, win rate | Sin IA, sin plan gratis |
 | senegocia.com | — | A cotizar | Licitaciones **privadas** del lado comprador | No compite: no busca licitaciones públicas |
+| oferente.cl | Sí, todo (pide cuenta: correo + RUT) | Hoy nada; avisa si cambia | Panel dentro de Mercado Público: a qué precio se gana cada Compra Ágil | Solo Compra Ágil, pide cuenta, 11 usuarios (ficha del 2026-12-15) |
 
 **Conclusiones**
 - Todos usan la misma fuente: datos públicos de Mercado Público. La ventaja de ellos es el procesamiento, no el dato.
@@ -134,6 +135,51 @@ Cada paso dice **cómo se demuestra** que funciona.
 - Página "Transparencia" con costos reales mensuales.
 - API pública propia (con límite) para que otros construyan encima: refuerza la misión.
 
+### Fase 6 — Panel de Compra Ágil dentro de Mercado Público (lo que hace oferente.cl)
+
+`oferente.cl` (marca de Tecnológica Chile SpA; la ficha de Chrome la publica DVS SpA) sacó el 2026-12-15 una extensión de Chrome de 34 KB que inyecta un panel en la página de una Compra Ágil y responde, ahí mismo, "¿me conviene cotizar y a cuánto?". Lleva 11 usuarios y ninguna reseña, así que no es un competidor instalado: es la misma idea, una semana antes. Su sitio es Next.js detrás de Cloudflare, con la API en `api.oferente.cl` y conectores para ChatGPT y Claude. Nada de eso es difícil de igualar: **la extensión es un cliente delgado, el producto es la base de datos histórica que hay detrás**.
+
+Nuestra ventaja de partida: el stack ya es el mismo (Next.js + Postgres + ingesta), y nuestro panel no pediría cuenta ni RUT, en línea con "sin muros de pago".
+
+**De dónde sale cada dato de su panel** (cruzado con el contrato de la API v2 del paso 6 de la Fase 1):
+
+| Lo que muestra | Fuente | ¿Nos da la API v2? |
+|---|---|---|
+| A qué precio se gana (rango) | `proveedores_cotizando[].valor_neto` de las cerradas + quién quedó con la OC | Sí, en el detalle. **Es el dato central** |
+| Cuánto se pagó por cada producto | `productos_cotizados[]` del ganador, agrupado por UNSPSC | Sí, en el detalle |
+| Quién ganó compras parecidas y a cuánto | Lo mismo, agrupado por producto y organismo | Sí |
+| Cómo compra ese organismo (% del presupuesto que adjudica, si gana la más barata, días hasta la OC) | Agregados por `institucion.rut` sobre las cerradas | Sí |
+| Probabilidad de ganar | Histórico cruzado con el RUT del proveedor | Sí, pero exige que el usuario diga su RUT |
+| Si es primer o segundo llamado | `convocatoria.estado_convocatoria` | Sí, en el listado |
+| Ojo con / checklist de requisitos (visita a terreno, muestras, experiencia) | Reglas de texto sobre `descripcion` y `presupuesto` | Sí, pero hay que escribir las reglas |
+| Si puedes cotizar (habilidad, inscripción) | Registro de Proveedores | **No.** Otra fuente |
+| Cómo paga el organismo (días de pago, reclamos) | Datos de pago de ChileCompra | **No.** Otra fuente |
+
+Es decir: siete de nueve salen solos una vez que el histórico está en Postgres. Las dos que faltan son las menos valiosas del panel.
+
+**El cuello de botella es el histórico, no el panel.** El dato de precio vive en el **detalle**, una consulta por compra. Según las cifras que publica oferente.cl (a verificar contra ChileCompra antes de usarlas; no se republican), hay del orden de 1,7 millones de Compras Ágiles cerradas desde 2025, es decir unas 2.400 al día. De ahí:
+
+- **Hacia adelante es barato:** ~2.400 detalles al día más ~90 páginas de listado ≈ 2.500 consultas, alrededor de un cuarto de una cuota de 10.000. Sostenible desde el día uno.
+- **Hacia atrás es inviable entero:** 1,7 millones de detalles ≈ 169 días de cuota completa, sin dejar nada para la ingesta diaria. El histórico no se baja, se construye.
+
+Dos atajos, en este orden:
+
+1. **Datos Abiertos antes que la API.** La Compra Ágil termina en orden de compra, y los archivos masivos de OC de ChileCompra (ya previstos en la Fase 3) traen monto y proveedor adjudicado sin gastar cuota. Si traen el detalle por línea, el "cuánto se pagó por este producto" y el "quién ganó" salen gratis para todo el histórico. Lo que los archivos **no** pueden dar son las cotizaciones perdedoras, que son las que arman el rango de precio ganador: eso sigue siendo API.
+2. **Relleno dirigido con `q`.** La API no filtra por organismo, pero sí acepta `q`. En vez de bajar el histórico completo, se rellena por rubro: primero los productos más comprados, hasta tener del orden de 50 observaciones por producto. Así el panel sirve de verdad en un puñado de rubros desde la primera semana, en vez de estar flaco en todos.
+
+**Pasos:**
+
+1. Confirmar la cuota real de `api2` con el ticket nuevo (la guía no da el número) y si el mismo ticket sirve para las dos APIs. → Una consulta de listado con `tamano_pagina=1`, y leer las cabeceras de cuota y el `Retry-After` de un 429.
+2. Revisar si los archivos de OC de Datos Abiertos traen las Compras Ágiles con sus líneas y precios. → Bajar un mes, contar cuántas OC tienen código `*-COT26` y si traen producto y valor unitario.
+3. Tablas `compras_agiles`, `compras_agiles_productos` y `compras_agiles_cotizaciones`, con contador propio en `consultas_api`. → Migración en base vacía en CI; dos corridas no duplican.
+4. Ingesta incremental con `cambio_desde`/`cambio_hasta`, más una cola de relleno dirigido por rubro con `q`, ambas bajo el mismo presupuesto diario. → Test con API falsa: respeta el presupuesto, corta ante 429 y retoma donde quedó.
+5. Vistas de agregados por producto y por organismo (rango de precio ganador, mediana adjudicada sobre presupuesto, con cuántas observaciones y desde qué fecha). → Test con datos de prueba; cada número viene con su `n` y nunca se muestra con menos de 5 observaciones.
+6. Páginas públicas `/compra-agil`, `/compra-agil/[codigo]` y `/compra-agil/producto/[unspsc]` ("cuánto se paga por X"), sin cuenta y sin registro. → Prueba local como el resto de las fichas; en el `sitemap.xml`. Esto es lo que oferente deja detrás de un login y es la parte que trae tráfico orgánico.
+7. `GET /api/compra-agil/[codigo]/panel`: un JSON con todo lo del panel, con límite por IP y cita a la Dirección ChileCompra. → Responde en menos de 300 ms con la base caliente.
+8. Extensión Manifest V3, sin framework: un `content_script` en `mercadopublico.cl` que lee el código de la compra de la URL, llama a ese endpoint y pinta el panel en un `shadow DOM`. Permisos mínimos: solo `host_permissions` de `mercadopublico.cl`, sin `tabs`, sin `cookies`, sin `storage` de sesión ajena. → Carga descomprimida en Chrome sobre una compra real y muestra los mismos números que la página pública.
+
+**Lo que no se hace, y es deliberado:** llenar el formulario de oferta del portal. La ficha de oferente y su página `/extension` dicen que no completan formularios, pero sus propios términos y su política de privacidad dicen que sí lo llenan con la oferta preparada y que consultan el estado de la sesión del portal cada minuto. Esa parte toca la sesión de un proveedor en un portal de compras públicas, es la que puede costar la cuenta de desarrollador y la confianza, y no aporta datos. Nuestro panel informa y no escribe nada en Mercado Público.
+
 ## 5. Riesgos
 
 - **Cuota de la API** y cambios de formato de ChileCompra → caché, Datos Abiertos, monitoreo de la ingesta.
@@ -144,4 +190,6 @@ Cada paso dice **cómo se demuestra** que funciona.
 
 ## 6. Próximo paso
 
-Aprobar este plan y partir con la **Fase 0** (riesgos de seguridad del sitio en producción).
+Con las fases 0 y 1 en `main`, lo que sigue depende del dueño del repo: **ticket nuevo y Supabase conectado**. Sin eso no hay datos y ninguna fase avanza.
+
+En cuanto haya ticket, el orden propuesto es **Fase 6 antes que la Fase 2**: el panel de Compra Ágil es lo que hoy nadie da gratis, se apoya en la ingesta que ya existe y sus páginas públicas traen tráfico orgánico, mientras que las alertas de la Fase 2 exigen cuentas y correo. El paso 1 de la Fase 6 (medir la cuota real de `api2`) y el paso 2 (ver si las OC de Datos Abiertos traen el histórico sin gastar cuota) deciden si el resto es barato o lento, así que van primero.

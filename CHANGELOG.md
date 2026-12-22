@@ -4,6 +4,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.2.1] - 2026-12-21
+
+### Added
+
+- `PLAN.md`: Fase 6, el panel de Compra Ágil dentro de Mercado Público. Incluye el análisis de oferente.cl (extensión publicada el 2026-12-15), de dónde sale cada dato de su panel según el contrato de la API v2, el cálculo de cuota que muestra que el histórico no se puede bajar entero, los dos atajos (órdenes de compra de Datos Abiertos y relleno dirigido con `q`), los ocho pasos con su verificación y lo que se deja fuera a propósito: llenar formularios en el portal.
+- `PLAN.md`: oferente.cl entra a la tabla de competencia.
+
+### Changed
+
+- `PLAN.md`: estado al día (5.2.0 mezclado en el PR #6) y "Próximo paso" reescrito, con la Fase 6 antes que la Fase 2.
+
 ## [5.2.0] - 2026-12-21
 
 ### Added
@@ -85,6 +96,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.3...v5.1.0
 [5.0.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.2...v5.0.3
