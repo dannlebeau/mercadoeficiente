@@ -3,11 +3,10 @@
 Objetivo: que Mercado Eficiente sea **la** plataforma de acceso gratuito a licitaciones y compras públicas de Chile, cubriendo lo que hoy la competencia cobra. Sustento: anuncios (AdSense) sobre tráfico orgánico, sin muros de pago.
 
 Estado (2026-12-21):
-- **Fase 0** hecha (5.0.2) y en `main` desde 5.0.3 (PR #3, mezclado el 2026-12-22). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
-- **Fase 1** en `main` desde 5.1.0 (PR #4) y 5.2.0 (PR #6, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI, con el directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
-- **El ticket filtrado está revocado (verificado el 2026-12-21).** El ticket que está en el `.env` local es el mismo que quedó en el historial público y ya no sirve: `licitaciones.json` responde `{"Codigo":203,"Mensaje":"Ticket no válido."}` y `api2.mercadopublico.cl` responde 401. Por eso `gitleaks` pasa a tener una excepción acotada a esos dos commits (`.gitleaks.toml`), en vez de reescribir el historial.
-- **Bloqueo principal: ya no es el ticket, es Supabase.** El ticket sigue haciendo falta para la ingesta en vivo de lo que está abierto (es la única fuente que entrega una licitación el mismo día que se publica), y hay que pedirlo en https://www.chilecompra.cl/api/ ("Pide tu ticket", con Clave Única) y guardarlo en los secretos de Vercel y de GitHub. Pero **el histórico completo, con ofertas y precios, está en Datos Abiertos y no necesita ticket** (ver Fase 6), así que lo que de verdad frena todo es que no hay base de datos conectada.
-- Los PR los mezcla el dueño del repo; el agente nunca los mezcla.
+- **Fase 0** hecha (5.0.2), llevada a `main` en 5.0.3 (PR #3, abierto). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
+- **Fase 1** en la rama `feat/fase-1-plataforma` (5.1.0 y 5.2.0, PR #4, abierto): pasos 1-5 y 7 hechos y probados en CI, con `/organismo`, `/rubro` y los filtros por organismo y fecha de cierre (5.2.0). Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
+- **Bloqueo de los dos PR:** el check `gitleaks` está en rojo porque el ticket viejo de ChileCompra sigue en el historial público (commits `4810d29` y `7e0a983`). No se arregla reescribiendo el historial: hay que rotar el ticket (paso 6 de la Fase 0) y recién entonces dejar una excepción acotada en `.gitleaks.toml` que apunte a esos commits.
+- Los dos PR los mezcla el dueño del repo; el agente nunca los mezcla.
 
 Cada fase se hace en su propia rama + PR.
 
@@ -82,27 +81,7 @@ Cada paso dice **cómo se demuestra** que funciona.
 3. Ingesta (`lib/ingesta.ts`, cron cada hora) idempotente, con presupuesto por corrida (300), tope diario propio (8.000 de 10.000) y corte ante 429/5xx. → `tests/db.test.ts`: dos corridas no duplican, la tercera gasta 1 consulta, respeta presupuesto y tope. ✅
 4. Buscador sin registro: palabra (sin tildes), región, rubro, organismo, monto, fecha de cierre, estado y orden; un código exacto lleva a su ficha. → Test: "aseo" + Región del Biobío devuelve solo la abierta; el filtro por organismo devuelve solo la del organismo 7001; "cierra hasta" deja la que cierra en 7 días y no la de 14. ✅
 5. Ficha SEO `/licitacion/[codigo]` (base o, si no está, API en vivo con caché de 15 min), `sitemap.xml` con hasta 45.000 fichas, `robots.txt`. → Prueba local con API falsa: 200, título y canonical, `<script>` del nombre escapado, 3 visitas = 1 consulta, código inexistente o inválido = 404. ✅ `/organismo`, `/organismo/[codigo]`, `/rubro` y `/rubro/[codigo]`, con sus conteos y enlaces desde la ficha, en el sitemap. → Pruebas de base en CI (fichas y listados) y, sin base, las rutas responden 200 los índices y 404 las fichas. ✅ Lighthouse y Search Console: pendientes (necesitan el preview con datos).
-6. Compra Ágil: **contrato confirmado el 2026-12-21** en la "Guía de Uso API Compra Ágil v2", versión 3.0 de mayo 2026 (PDF enlazado desde https://www.chilecompra.gob.cl/api/). Es una API distinta de la de licitaciones, no una sección de la misma:
-
-   | Qué | Cómo |
-   |---|---|
-   | URL base | `https://api2.mercadopublico.cl` |
-   | Endpoints | `GET /v2/compra-agil` (listado paginado) y `GET /v2/compra-agil/{codigo}` (detalle) |
-   | Autenticación | Header `ticket: <ticket>`. **No va en la query string.** Sin él, 401 |
-   | Cuota | Diaria por ticket, según el tipo de ticket (la guía no da el número); al agotarla, 429 con `Retry-After`. El contador se reinicia por día calendario |
-   | Sincronización | `ttl_cambio_ms` (cambios en los últimos X ms) **o** `cambio_desde`/`cambio_hasta` (ISO-8601, excluyentes entre sí) |
-   | Otros filtros | `publicado_desde`/`publicado_hasta`, `estado` (`publicada`, `cerrada`, `desierta`, `cancelada`, `proveedor_seleccionado`, `oc_emitida`; admite coma), `region` (1 a 16, admite coma), `id` **o** `q` (excluyentes) |
-   | Paginación | `tamano_pagina` (por defecto 15, máximo 50) y `numero_pagina` (desde 1); la respuesta trae `payload.paginacion.total_paginas` y `total_resultados` |
-   | Orden | `ordenar_por=FechaUltimaModificacion` (por defecto) o `FechaPublicacion` |
-   | Respuesta | `{"success":"OK","trace":null,"payload":{...},"errors":null}`; el listado va en `payload.items[]` |
-   | Campos del listado | `codigo` (ej. `1057539-228-COT26`), `nombre`, `estado.codigo`/`glosa`, `convocatoria.estado_convocatoria` (1 = primer llamado, 2 = segundo), `fechas.fecha_publicacion`/`fecha_cierre`/`fecha_ultimo_cambio`, `montos.monto_disponible_clp`, `institucion.organismo_comprador`/`rut`/`region`/`nombre_region`, `resumen.total_ofertas_recibidas` |
-   | Campos del detalle | Lo anterior más `descripcion`, `entrega`, `presupuesto`, `productos_solicitados[]`, `proveedores_cotizando[]` (con `valor_neto`, `monto_total`, `productos_cotizados[]`) y `orden_compra.id_orden_compra` |
-
-   Limitaciones que advierte la propia guía: **no existe filtro por organismo** (hay que filtrar por `region` y después por `institucion.rut` en nuestra base); el estado `oc_emitida` no aparece en la práctica (la OC se detecta con `orden_compra.id_orden_compra`); y varios campos de `proveedores_cotizando[]` están documentados pero no confirmados en la respuesta real.
-
-   → **Probado el 2026-12-21 con el ticket del `.env`: responde 401 ("El ticket no existe, es inválido o no tiene permisos"), porque ese ticket está revocado.** Antes de implementar hay que tener el ticket nuevo y confirmar si sirve para api2 o si Compra Ágil exige uno aparte.
-
-   Implementación propuesta (cuando haya ticket): tabla propia `compras_agiles` (el modelo no calza con `licitaciones`: hay cotizaciones y llamados, no ofertas), ingesta incremental con `cambio_desde`/`cambio_hasta` desde la última corrida (barata: 1 consulta por página de 50), su propio contador en `consultas_api` porque la cuota es de otra API, y sección `/compra-agil` con buscador y ficha, enlazada desde el buscador de licitaciones.
+6. Compra Ágil: ChileCompra lanzó una **API Beta de Compra Ágil el 2026-05-22** ([anuncio](https://www.chilecompra.cl/2026/05/chilecompra-presenta-nueva-api-compra-agil-en-feria-de-estado-abierto-2026/)); endpoints y límites sin confirmar. → Siguiente paso: leer la sección Beta de https://www.chilecompra.cl/api/ y probar con el ticket.
 7. `privacidad`, `acerca-de`, `ads.txt` y AdSense migrados; `/index.html`, `/acerca-de.html` y `/privacidad.html` redirigen con 308. → Comprobado con `next start`. ✅
 
 **Puesta en marcha (manual, dueño del repo):**
