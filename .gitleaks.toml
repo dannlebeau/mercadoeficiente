@@ -1,0 +1,26 @@
+# Configuración de gitleaks (se usa en .github/workflows/security.yaml).
+#
+# Se mantienen todas las reglas por defecto: esto solo agrega una excepción
+# acotada a dos commits concretos del historial.
+
+[extend]
+useDefault = true
+
+# Excepción acotada y justificada.
+#
+# El ticket de la API de Mercado Público quedó escrito en `assets/js/main.js`
+# en los commits 4810d29 y 7e0a983 (sitio estático, antes de la Fase 0). Ese
+# ticket está REVOCADO: el 2026-12-21 la API v1 responde `{"Codigo":203,
+# "Mensaje":"Ticket no válido."}` y api2.mercadopublico.cl responde 401. Ya no
+# da acceso a nada.
+#
+# No se puede borrar del historial: reescribirlo obligaría a un force-push
+# sobre una rama compartida, que este repo no permite. Por eso se deja esta
+# excepción por commit (no por regla ni por patrón), para que gitleaks siga
+# revisando todo lo demás, incluidos esos mismos archivos en commits nuevos.
+[allowlist]
+description = "Ticket de Mercado Público ya revocado, visible en el historial del sitio estático"
+commits = [
+  "4810d298c883552487c89fdda56e2068bbd971e7",
+  "7e0a9839231e3f8b464e9604d8b3b38b755d7759",
+]

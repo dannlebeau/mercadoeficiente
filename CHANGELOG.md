@@ -18,6 +18,10 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 
 - La lista de resultados pasa a `components/ListaLicitaciones.tsx`, compartida por el buscador y las páginas de directorio.
 
+### Security
+
+- `.gitleaks.toml`: excepción acotada a los dos commits del sitio estático donde quedó el ticket de Mercado Público (`4810d29` y `7e0a983`). El ticket está revocado (la API responde "Ticket no válido"), el historial no se reescribe y gitleaks sigue revisando todo lo demás.
+
 ## [5.1.0] - 2026-11-17
 
 ### Added
