@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Mercado Eficiente",
+  "version": "0.1.0",
+  "description": "Muestra un resumen de la licitación o Compra Ágil que estás viendo en Mercado Público. Solo lee; no escribe nada en el portal.",
+  "host_permissions": ["https://www.mercadoeficiente.cl/*"],
+  "background": { "service_worker": "fondo.js" },
+  "content_scripts": [
+    { "matches": ["https://*.mercadopublico.cl/*"], "js": ["panel.js"], "run_at": "document_idle" }
+  ]
+}
