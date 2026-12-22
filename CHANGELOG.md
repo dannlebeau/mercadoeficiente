@@ -177,6 +177,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.8.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.7.0...v5.8.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0

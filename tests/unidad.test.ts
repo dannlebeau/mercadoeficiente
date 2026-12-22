@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agregarMes, cuantil, porcentajeAdjudicado, resolverColumnas } from "../lib/agregadosLicitaciones.ts";
+import { agregarMes, cuantil, porcentajeSobrePresupuestoDeLicitaciones, resolverColumnas } from "../lib/agregadosLicitaciones.ts";
 import { debeProcesar, normalizarEtag } from "../lib/archivos.ts";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
@@ -177,9 +177,9 @@ test("agregarMes: medianas, cuartiles, proveedores, % adjudicado y win rate cuad
   assert.equal(a.precioMediana, 300);
   assert.equal(a.precioP25, 200);
   assert.equal(a.precioP75, 300);
-  assert.equal(a.presupuesto, 4000); // 1000 + 3000, sin repetir la licitación 1
+  assert.equal(a.presupuestoLicitaciones, 4000); // 1000 + 3000, sin repetir la licitación 1
   assert.equal(a.adjudicado, 600);
-  assert.equal(porcentajeAdjudicado(a), 15);
+  assert.equal(porcentajeSobrePresupuestoDeLicitaciones(a), 15);
   const b = r.productos.find((p) => p.organismo === "ORG2")!;
   assert.equal(b.precioMediana, 107);
   assert.equal(b.preciosAproximados, 1);
