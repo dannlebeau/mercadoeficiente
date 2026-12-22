@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { agregarMes, cuantil, porcentajeAdjudicado, resolverColumnas } from "../lib/agregadosLicitaciones.ts";
 import { debeProcesar, normalizarEtag } from "../lib/archivos.ts";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
+import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { diaChile, fechaMercadoPublico, fechaParaApi } from "../lib/fechas.ts";
 import { generarIcs, textoIcs } from "../lib/ics.ts";
 import { permiteMenuContextual, SELECTOR_PERMITIDO } from "../lib/menuContextual.ts";
@@ -127,4 +129,72 @@ test("debeProcesar: ante la duda procesa, y solo se salta el mes con el mismo ET
   assert.equal(debeProcesar(previo('"abc"'), null), true);
   assert.equal(debeProcesar(previo('"abc"'), ""), true);
   assert.equal(debeProcesar(previo(null), null), true);
+});
+
+// ─── Agregados de licitaciones (Fase 6, paso 3) ────────────────────────────
+
+
+const ENCABEZADO = ["CodigoExterno", "CodigoOrganismo", "CodigoProductoONU", "RutProveedor", "MontoUnitarioOferta", "Oferta seleccionada", "MontoLineaAdjudica", "MontoEstimado"];
+
+async function tablaDe(filas: string[][]) {
+  async function* gen() {
+    yield* filas;
+  }
+  return { columnas: ENCABEZADO, indice: indiceColumnas(ENCABEZADO), filas: gen() };
+}
+
+test("cuantil: interpolación lineal, a mano", () => {
+  assert.equal(cuantil([1, 2, 3, 4, 5], 0.5), 3);
+  assert.equal(cuantil([1, 2, 3, 4], 0.5), 2.5);
+  assert.equal(cuantil([1, 2, 3, 4], 0.25), 1.75);
+  assert.equal(cuantil([1, 2, 3, 4], 0.75), 3.25);
+  assert.equal(cuantil([7], 0.25), 7);
+});
+
+test("resolverColumnas: falla con mensaje claro si falta una obligatoria", () => {
+  assert.throws(() => resolverColumnas(indiceColumnas(["Foo"])), /Faltan columnas/);
+});
+
+test("agregarMes: medianas, cuartiles, proveedores, % adjudicado y win rate cuadran a mano", async () => {
+  const L = (lic: string, rut: string, precio: string, sel: string, adj = "", pres = "1000") => [lic, "ORG1", "44121500", rut, precio, sel, adj, pres];
+  const r = await agregarMes(
+    await tablaDe([
+      L("1-1-LE26", "1-9", "100", "No"),
+      L("1-1-LE26", "2-7", "200", "Si", "200"),
+      L("1-1-LE26", "3-5", "300", "No"),
+      L("1-1-LE26", "3-5", "300", "No"), // misma oferta en otra fila: no cuenta doble en proveedores
+      L("2-2-LE26", "1-9", "400", "Si", "400", "3000"),
+      L("3-3-LE26", "", "", "No"), // sin oferta: no entra
+      ["4-4-LE26", "ORG2", "44121500", "1-9", "1,07e+02", "No", "", "500"], // aproximado
+    ]),
+  );
+  assert.equal(r.filas, 7);
+  assert.equal(r.licitaciones, 4);
+  const a = r.productos.find((p) => p.organismo === "ORG1")!;
+  assert.equal(a.ofertas, 5); // 100, 200, 300, 300, 400
+  assert.equal(a.proveedores, 3);
+  assert.equal(a.licitaciones, 2);
+  assert.equal(a.precioMediana, 300);
+  assert.equal(a.precioP25, 200);
+  assert.equal(a.precioP75, 300);
+  assert.equal(a.presupuesto, 4000); // 1000 + 3000, sin repetir la licitación 1
+  assert.equal(a.adjudicado, 600);
+  assert.equal(porcentajeAdjudicado(a), 15);
+  const b = r.productos.find((p) => p.organismo === "ORG2")!;
+  assert.equal(b.precioMediana, 107);
+  assert.equal(b.preciosAproximados, 1);
+  // Win rate: 1-9 ofertó en 3 licitaciones y ganó 1; 2-7 ganó la única; 3-5 ofertó y no ganó.
+  const w = Object.fromEntries(r.proveedores.map((x) => [x.rut, x]));
+  assert.deepEqual(w["1-9"], { rut: "1-9", ofertadas: 3, ganadas: 1 });
+  assert.deepEqual(w["2-7"], { rut: "2-7", ofertadas: 1, ganadas: 1 });
+  assert.deepEqual(w["3-5"], { rut: "3-5", ofertadas: 1, ganadas: 0 });
+});
+
+test("agregarMes: el resultado no crece con el número de filas, solo con los grupos", async () => {
+  const filas: string[][] = [];
+  for (let i = 0; i < 5000; i++) filas.push(["1-1-LE26", "ORG1", "44121500", "1-9", String(100 + (i % 10)), "No", "", "1000"]);
+  const r = await agregarMes(await tablaDe(filas));
+  assert.equal(r.filas, 5000);
+  assert.equal(r.productos.length, 1);
+  assert.equal(r.proveedores.length, 1);
 });
