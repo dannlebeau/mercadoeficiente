@@ -4,6 +4,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.3.0] - 2026-12-21
+
+### Added
+
+- `lib/datosAbiertos.ts`: lector en streaming de los archivos masivos de Datos Abiertos de ChileCompra. Descomprime el ZIP al vuelo con `zlib`, convierte de Latin-1 a UTF-8 y trae un parser de CSV incremental que respeta las comillas, los `;` dentro de un campo y los saltos de línea dentro de un campo. No escribe nada en disco y no carga el archivo en memoria: un mes de licitaciones son 19 MB de memoria y un mes de órdenes de compra, 34 MB. Sin dependencias nuevas.
+- `lib/datosAbiertos.ts`: `urlMensual`, `descargarMes` (que entrega el `ETag` para saltarse los meses que no cambiaron), `abrirTabla`, `indiceColumnas`, `campo`, `numeroCampo`, `siNo` y `esAproximado`.
+- `tests/datos-abiertos.test.ts`: 19 pruebas. Entre ellas, que leer los mismos bytes en trozos de 1, 2, 3, 7, 13 y 64 bytes da el mismo resultado, que es lo que demuestra que el parser es incremental de verdad.
+- `PLAN.md`: lo medido contra los archivos reales. Enero de licitaciones son 118.536 filas en 3,4 s; diciembre de órdenes de compra, 304.009 filas en 8,2 s, con cero filas desalineadas en ambos. De las 104.386 órdenes de diciembre, **44.868 son Compra Ágil**, todas con código de producto y precio neto.
+
+### Fixed
+
+- `PLAN.md`: el histórico deja de parecer caro. Con estas velocidades son minutos de CPU, no meses.
+
+### Changed
+
+- `PLAN.md`: el paso 1 de la Fase 6 queda marcado como hecho, con su evidencia; el contrato de los archivos suma los formatos numéricos, la velocidad medida y cuánto rinde el filtro de Compra Ágil.
+- `PLAN.md`: nueva regla de diseño. Los montos en notación científica (`1,07e+08`) son la fuente redondeando a dos o tres cifras significativas, así que los agregados tienen que declarar cuántos de sus datos son aproximados: el 2,0 % de los precios unitarios y cerca de un tercio de los montos estimados.
+
 ## [5.2.3] - 2026-12-21
 
 ### Added
@@ -125,6 +143,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
 [5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
 [5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2
 [5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
