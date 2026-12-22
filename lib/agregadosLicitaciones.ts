@@ -14,6 +14,12 @@ import type { Sql } from "./db.ts";
  * código de licitación, el organismo y el presupuesto NO están verificados
  * contra un encabezado real, por eso aceptan alternativas. Si ninguna existe,
  * `resolverColumnas` falla con un mensaje claro en vez de agregar basura.
+ *
+ * SIGUEN SIN VERIFICAR (2026-12-22): `CodigoOrganismo`, `Oferta seleccionada`,
+ * `MontoLineaAdjudica` y `MontoEstimado`. El intento de leer solo el encabezado de
+ * lic-da/2026-1.zip fue rechazado por la red del sandbox (host no permitido), asi
+ * que no se toco ningun nombre. Verificar con el lector en streaming, leyendo solo
+ * el encabezado, antes de la carga historica.
  */
 export const COLUMNAS = {
   licitacion: ["CodigoExterno", "Codigo", "CodigoLicitacion"],
@@ -60,7 +66,8 @@ export type AgregadoProducto = {
   precioP25: number;
   precioP75: number;
   preciosAproximados: number;
-  presupuesto: number | null;
+  /** Suma del presupuesto de las licitaciones distintas del grupo (de la licitacion completa, no del producto). */
+  presupuestoLicitaciones: number | null;
   adjudicado: number;
 };
 
@@ -82,9 +89,20 @@ type Grupo = {
   adjudicado: number;
 };
 
-/** Porcentaje del presupuesto adjudicado, o `null` si no hay presupuesto. */
-export function porcentajeAdjudicado(a: Pick<AgregadoProducto, "presupuesto" | "adjudicado">): number | null {
-  return a.presupuesto && a.presupuesto > 0 ? (a.adjudicado / a.presupuesto) * 100 : null;
+/**
+ * Lo adjudicado en las lineas del producto, como porcentaje del presupuesto de
+ * TODAS las licitaciones donde aparece el producto, o `null` si no hay presupuesto.
+ *
+ * Es una COTA INFERIOR, no el porcentaje del presupuesto del producto: `MontoEstimado`
+ * es el presupuesto de la licitacion completa y el CSV no dice cuanto toca a cada
+ * linea, asi que no se puede prorratear sin inventar. Prometer mas que esto sesgaba
+ * el dato hacia abajo en las licitaciones de varios productos. Mostrarlo como "hasta
+ * ahora se adjudico al menos X % del presupuesto de las licitaciones que lo incluyen".
+ */
+export function porcentajeSobrePresupuestoDeLicitaciones(
+  a: Pick<AgregadoProducto, "presupuestoLicitaciones" | "adjudicado">,
+): number | null {
+  return a.presupuestoLicitaciones && a.presupuestoLicitaciones > 0 ? (a.adjudicado / a.presupuestoLicitaciones) * 100 : null;
 }
 
 /**
@@ -138,8 +156,8 @@ export async function agregarMes(tabla: Tabla): Promise<ResultadoMes> {
   for (const [kg, g] of grupos) {
     const [producto, organismo] = kg.split("\u0000");
     const v = g.precios.sort((a, b) => a - b);
-    let presupuesto: number | null = null;
-    for (const p of g.presupuestos.values()) presupuesto = (presupuesto ?? 0) + p;
+    let presupuestoLicitaciones: number | null = null;
+    for (const p of g.presupuestos.values()) presupuestoLicitaciones = (presupuestoLicitaciones ?? 0) + p;
     productos.push({
       producto,
       organismo,
@@ -150,7 +168,7 @@ export async function agregarMes(tabla: Tabla): Promise<ResultadoMes> {
       precioP25: cuantil(v, 0.25),
       precioP75: cuantil(v, 0.75),
       preciosAproximados: g.aproximados,
-      presupuesto,
+      presupuestoLicitaciones,
       adjudicado: g.adjudicado,
     });
   }
@@ -187,7 +205,7 @@ export async function guardarMes(sql: Sql, anio: number, mes: number, r: Resulta
         precio_p25: a.precioP25,
         precio_p75: a.precioP75,
         precios_aproximados: a.preciosAproximados,
-        presupuesto: a.presupuesto,
+        presupuesto_licitaciones: a.presupuestoLicitaciones,
         adjudicado: a.adjudicado,
       }));
       await tx`insert into agregados_licitaciones ${tx(filas)}`;
@@ -210,7 +228,7 @@ export async function procesarMes(sql: Sql, tabla: Tabla, anio: number, mes: num
   return r;
 }
 
-export type FilaAgregado = AgregadoProducto & { anio: number; mes: number; porcentajeAdjudicado: number | null };
+export type FilaAgregado = AgregadoProducto & { anio: number; mes: number; porcentajeSobrePresupuestoDeLicitaciones: number | null };
 
 /** Agregados de un producto, del mes más nuevo al más viejo; opcionalmente de un solo organismo. */
 export async function agregadosDeProducto(sql: Sql, producto: string, organismo?: string): Promise<FilaAgregado[]> {
@@ -232,10 +250,10 @@ export async function agregadosDeProducto(sql: Sql, producto: string, organismo?
       precioP25: Number(f.precio_p25),
       precioP75: Number(f.precio_p75),
       preciosAproximados: Number(f.precios_aproximados),
-      presupuesto: f.presupuesto === null ? null : Number(f.presupuesto),
+      presupuestoLicitaciones: f.presupuesto_licitaciones === null ? null : Number(f.presupuesto_licitaciones),
       adjudicado: Number(f.adjudicado),
     };
-    return { ...a, porcentajeAdjudicado: porcentajeAdjudicado(a) };
+    return { ...a, porcentajeSobrePresupuestoDeLicitaciones: porcentajeSobrePresupuestoDeLicitaciones(a) };
   });
 }
 
