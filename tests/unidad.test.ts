@@ -198,3 +198,13 @@ test("agregarMes: el resultado no crece con el número de filas, solo con los gr
   assert.equal(r.productos.length, 1);
   assert.equal(r.proveedores.length, 1);
 });
+
+test("carga histórica: leerMes y mesAnterior", async () => {
+  const { leerMes, mesAnterior } = await import("../lib/cargaHistorica.ts");
+  assert.deepEqual(leerMes("2022-1"), { anio: 2022, mes: 1 });
+  assert.deepEqual(leerMes(" 2022-01 "), { anio: 2022, mes: 1 });
+  assert.throws(() => leerMes("2022-13"));
+  assert.throws(() => leerMes("enero"));
+  assert.deepEqual(mesAnterior({ anio: 2026, mes: 1 }), { anio: 2025, mes: 12 });
+  assert.deepEqual(mesAnterior({ anio: 2026, mes: 5 }), { anio: 2026, mes: 4 });
+});
