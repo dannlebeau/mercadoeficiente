@@ -4,7 +4,7 @@ Licitaciones públicas de Chile gratis: busca por palabra, región, rubro o mont
 
 🔗 [www.mercadoeficiente.cl](https://www.mercadoeficiente.cl)
 
-Los datos vienen de la API pública de Mercado Público (Dirección ChileCompra). Una ingesta cada hora los guarda en Postgres para buscarlos con texto completo en español; cada licitación tiene su ficha indexable con fechas, montos, productos, adjudicación, cronómetro y alerta de cierre para el calendario. La hoja de ruta está en [`PLAN.md`](PLAN.md).
+Los datos vienen de la API pública de Mercado Público (Dirección ChileCompra). Una ingesta cada hora los guarda en Postgres para buscarlos con texto completo en español; cada licitación tiene su ficha indexable con fechas, montos, productos, adjudicación, cronómetro y alerta de cierre para el calendario, y cada organismo comprador y cada rubro su propia página. La hoja de ruta está en [`PLAN.md`](PLAN.md).
 
 ## Instalación
 

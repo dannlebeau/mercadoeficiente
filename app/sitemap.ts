@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { codigosParaSitemap } from "@/lib/busqueda";
 import { db, hayBase } from "@/lib/db";
+import { codigosDirectorio } from "@/lib/directorio";
 import { URL_SITIO } from "@/lib/sitio";
 
 export const revalidate = 3600;
@@ -9,14 +10,26 @@ export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const fijas: MetadataRoute.Sitemap = [
     { url: `${URL_SITIO}/`, changeFrequency: "hourly", priority: 1 },
+    { url: `${URL_SITIO}/organismo`, changeFrequency: "daily", priority: 0.6 },
+    { url: `${URL_SITIO}/rubro`, changeFrequency: "daily", priority: 0.6 },
     { url: `${URL_SITIO}/acerca-de`, changeFrequency: "monthly", priority: 0.3 },
     { url: `${URL_SITIO}/privacidad`, changeFrequency: "yearly", priority: 0.2 },
   ];
   if (!hayBase()) return fijas;
   try {
-    const filas = await codigosParaSitemap(db());
+    const [filas, directorio] = await Promise.all([codigosParaSitemap(db()), codigosDirectorio(db())]);
     return [
       ...fijas,
+      ...directorio.organismos.map((codigo) => ({
+        url: `${URL_SITIO}/organismo/${encodeURIComponent(codigo)}`,
+        changeFrequency: "daily" as const,
+        priority: 0.5,
+      })),
+      ...directorio.rubros.map((codigo) => ({
+        url: `${URL_SITIO}/rubro/${encodeURIComponent(codigo)}`,
+        changeFrequency: "daily" as const,
+        priority: 0.5,
+      })),
       ...filas.map((f) => ({
         url: `${URL_SITIO}/licitacion/${encodeURIComponent(f.codigo)}`,
         lastModified: f.actualizado_en,

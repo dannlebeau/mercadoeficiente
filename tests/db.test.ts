@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { buscar, obtenerLicitacion, opcionesFiltros } from "../lib/busqueda.ts";
 import { cerrarDb, db, type Sql } from "../lib/db.ts";
+import { codigosDirectorio, listarOrganismos, listarRubros, obtenerOrganismo, obtenerRubro } from "../lib/directorio.ts";
+import { diaChile } from "../lib/fechas.ts";
 import { consultasUsadasHoy, ejecutarIngesta } from "../lib/ingesta.ts";
 import type { LicitacionApi } from "../lib/mercadoPublico.ts";
 import { migrar } from "../scripts/migrar.ts";
@@ -126,9 +128,60 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     assert.equal(n, 3);
   });
 
-  test("opciones de filtros: regiones y rubros con nombre", async () => {
-    const { regiones, rubros } = await opcionesFiltros(sql);
+  test("opciones de filtros: regiones, rubros y organismos con nombre", async () => {
+    const { regiones, rubros, organismos } = await opcionesFiltros(sql);
     assert.ok(regiones.some((r) => r.valor === "Región del Biobío" && r.cantidad === 2));
     assert.ok(rubros.some((r) => r.valor === "76" && r.etiqueta.startsWith("Servicios de limpieza")));
+    assert.ok(organismos.some((o) => o.valor === "7001" && o.etiqueta === "Municipalidad de Concepción"));
+  });
+
+  test("filtro por organismo", async () => {
+    assert.deepEqual((await buscar(sql, { organismo: "7001" })).filas.map((f) => f.codigo), ["1234-56-LE26"]);
+    assert.equal((await buscar(sql, { organismo: "no-existe" })).total, 0);
+  });
+
+  test("filtro por fecha de cierre: deja la que cierra en 7 días y no la de 14", async () => {
+    const enOchoDias = diaChile(new Date(Date.now() + 8 * 86400000));
+    const { filas } = await buscar(sql, { cierreHasta: enOchoDias });
+    assert.deepEqual(filas.map((f) => f.codigo), ["1234-56-LE26"]);
+    // El día de cierre se cuenta completo: con el mismo día del cierre, entra.
+    const diaDelCierre = diaChile(new Date(Date.now() + 7 * 86400000));
+    assert.deepEqual((await buscar(sql, { cierreHasta: diaDelCierre })).filas.map((f) => f.codigo), ["1234-56-LE26"]);
+    // El día anterior al cierre, no.
+    const vispera = diaChile(new Date(Date.now() + 6 * 86400000));
+    assert.equal((await buscar(sql, { cierreHasta: vispera })).total, 0);
+  });
+
+  test("ficha de organismo: cuenta abiertas, total y monto", async () => {
+    const o = await obtenerOrganismo(sql, "7001");
+    assert.equal(o?.nombre, "Municipalidad de Concepción");
+    assert.equal(o?.region, "Región del Biobío");
+    assert.equal(o?.total, 1);
+    assert.equal(o?.abiertas, 1);
+    assert.equal(Number(o?.monto_total), 11900000);
+    // El hospital solo tiene una cerrada: aparece en el total, no en abiertas.
+    const hospital = await obtenerOrganismo(sql, "7003");
+    assert.equal(hospital?.total, 1);
+    assert.equal(hospital?.abiertas, 0);
+    assert.equal(await obtenerOrganismo(sql, "9999"), null);
+  });
+
+  test("ficha de rubro: nombre del segmento UNSPSC y sus categorías", async () => {
+    const r = await obtenerRubro(sql, "76");
+    assert.ok(r?.nombre.startsWith("Servicios de limpieza"));
+    assert.equal(r?.total, 1);
+    assert.equal(r?.abiertas, 1);
+    assert.ok(r?.categorias.includes("Servicios de aseo y limpieza"));
+    assert.equal(await obtenerRubro(sql, "99"), null);
+  });
+
+  test("directorio: lista organismos y rubros, y entrega sus códigos al sitemap", async () => {
+    const organismos = await listarOrganismos(sql);
+    assert.deepEqual(organismos.map((o) => o.codigo).sort(), ["7001", "7002", "7003"]);
+    const rubros = await listarRubros(sql);
+    assert.deepEqual(rubros.map((r) => r.codigo).sort(), ["47", "72", "76"]);
+    const codigos = await codigosDirectorio(sql);
+    assert.equal(codigos.organismos.length, 3);
+    assert.equal(codigos.rubros.length, 3);
   });
 });

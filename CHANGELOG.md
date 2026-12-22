@@ -4,6 +4,24 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.2.0] - 2026-12-21
+
+### Added
+
+- Directorio de organismos compradores: `/organismo` lista los que publican en Mercado Público y `/organismo/[codigo]` muestra su resumen (abiertas, total, monto estimado acumulado, última publicación) con sus licitaciones abiertas y las últimas publicadas.
+- Directorio de rubros: `/rubro` lista los segmentos UNSPSC con licitaciones y `/rubro/[codigo]` muestra qué incluye el rubro y sus licitaciones.
+- Buscador: filtro por organismo comprador y por fecha de cierre ("cierra hasta", contando el día completo en hora de Chile).
+- Enlaces entre páginas: la ficha de una licitación lleva al organismo y al rubro de cada producto; la cabecera lleva a los dos directorios.
+- Las páginas de organismo y de rubro entran al `sitemap.xml`.
+
+### Changed
+
+- La lista de resultados pasa a `components/ListaLicitaciones.tsx`, compartida por el buscador y las páginas de directorio.
+
+### Security
+
+- `.gitleaks.toml`: excepción acotada a los dos commits del sitio estático donde quedó el ticket de Mercado Público (`4810d29` y `7e0a983`). El ticket está revocado (la API responde "Ticket no válido"), el historial no se reescribe y gitleaks sigue revisando todo lo demás.
+
 ## [5.1.0] - 2026-11-17
 
 ### Added
@@ -67,6 +85,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.2.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.3...v5.1.0
 [5.0.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.2...v5.0.3
 [5.0.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.0.1...v5.0.2
