@@ -4,6 +4,15 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.5.0] - 2026-12-21
+
+### Added
+
+- `db/migraciones/002_archivos_procesados.sql`: tabla `archivos_procesados`, que anota qué archivo mensual de Datos Abiertos ya se recorrió. La clave es (`fuente`, `anio`, `mes`) y no un `periodo` de texto, porque la carga histórica recorre los meses hacia atrás y `"2026-1"` no se ordena bien como texto. Guarda el `ETag`, las filas del CSV y los registros distintos.
+- `lib/archivos.ts`: `obtenerArchivo`, `registrarArchivo`, `mesesProcesados`, `revisarMes`, `debeProcesar` y `normalizarEtag`. La regla es saltarse el mes cuyo `ETag` no cambió, con dos decisiones deliberadas: los `ETag` se normalizan antes de comparar (el mismo archivo llega como `"abc"` o `W/"abc"` según el proxy, y eso no es un cambio), y ante la duda se procesa (sin registro previo o sin `ETag` con qué comparar), porque saltarse un mes por error deja un hueco silencioso en los agregados mientras que procesarlo de más solo cuesta CPU.
+- La fila se escribe al terminar el mes: si la corrida se cae a la mitad no queda registro y el mes se reprocesa entero.
+- Pruebas: 3 contra Postgres real (el mismo mes se actualiza y no se duplica, el mismo `ETag` salta el mes, las fuentes no se pisan, los meses salen del más nuevo al más viejo y la base rechaza una fuente inventada y el mes 13) y 2 sin base para `normalizarEtag` y `debeProcesar`.
+
 ## [5.3.0] - 2026-12-21
 
 ### Added
@@ -143,6 +152,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
 [5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
 [5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2

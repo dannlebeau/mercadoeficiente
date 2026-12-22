@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { debeProcesar, normalizarEtag } from "../lib/archivos.ts";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
 import { diaChile, fechaMercadoPublico, fechaParaApi } from "../lib/fechas.ts";
 import { generarIcs, textoIcs } from "../lib/ics.ts";
@@ -87,4 +88,42 @@ test("filtrosDesdeUrl descarta valores inválidos", () => {
   const validos = filtrosDesdeUrl({ organismo: "7001", cierreHasta: "2026-12-31" });
   assert.equal(validos.organismo, "7001");
   assert.equal(validos.cierreHasta, "2026-12-31");
+});
+
+test("normalizarEtag deja comparables los ETag débiles y los entrecomillados", () => {
+  assert.equal(normalizarEtag('"0x8DE41A1B2C3"'), "0x8DE41A1B2C3");
+  assert.equal(normalizarEtag('W/"0x8DE41A1B2C3"'), "0x8DE41A1B2C3");
+  assert.equal(normalizarEtag('w/"abc"'), "abc");
+  assert.equal(normalizarEtag("  abc  "), "abc");
+  assert.equal(normalizarEtag(""), null);
+  assert.equal(normalizarEtag('""'), null);
+  assert.equal(normalizarEtag(null), null);
+  assert.equal(normalizarEtag(undefined), null);
+});
+
+test("debeProcesar: ante la duda procesa, y solo se salta el mes con el mismo ETag", () => {
+  const previo = (etag: string | null) => ({
+    fuente: "ordenes" as const,
+    anio: 2026,
+    mes: 12,
+    etag,
+    filas: 304009,
+    registros: 104386,
+    procesadoEn: new Date("2026-12-21T12:00:00Z"),
+  });
+
+  // Nunca procesado.
+  assert.equal(debeProcesar(null, '"abc"'), true);
+  // Mismo archivo, aunque el proxy lo entregue como ETag débil o sin comillas.
+  assert.equal(debeProcesar(previo('"abc"'), '"abc"'), false);
+  assert.equal(debeProcesar(previo('"abc"'), 'W/"abc"'), false);
+  assert.equal(debeProcesar(previo("abc"), '"abc"'), false);
+  // El archivo cambió: el mes en curso se regenera a diario en el origen.
+  assert.equal(debeProcesar(previo('"abc"'), '"def"'), true);
+  // Sin con qué comparar, se procesa: saltarse un mes por error deja un hueco
+  // silencioso en los agregados; procesarlo de más solo cuesta CPU.
+  assert.equal(debeProcesar(previo(null), '"abc"'), true);
+  assert.equal(debeProcesar(previo('"abc"'), null), true);
+  assert.equal(debeProcesar(previo('"abc"'), ""), true);
+  assert.equal(debeProcesar(previo(null), null), true);
 });
