@@ -65,12 +65,26 @@ test("filaDetalle mapea comprador, fechas e ítems adjudicados", () => {
 });
 
 test("filtrosDesdeUrl descarta valores inválidos", () => {
-  const f = filtrosDesdeUrl({ q: "  aseo ", rubro: "7x", pagina: "-3", estado: "cualquiera", montoMin: "1.000.000", orden: "drop" });
+  const f = filtrosDesdeUrl({
+    q: "  aseo ",
+    rubro: "7x",
+    organismo: "7001; drop table licitaciones",
+    cierreHasta: "mañana",
+    pagina: "-3",
+    estado: "cualquiera",
+    montoMin: "1.000.000",
+    orden: "drop",
+  });
   assert.equal(f.q, "aseo");
   assert.equal(f.rubro, undefined);
+  assert.equal(f.organismo, undefined);
+  assert.equal(f.cierreHasta, undefined);
   assert.equal(f.pagina, 1);
   assert.equal(f.estado, "abiertas");
   assert.equal(f.montoMin, 1000000);
   assert.equal(f.orden, undefined);
   assert.equal(filtrosDesdeUrl({ rubro: "76", estado: "todas" }).rubro, "76");
+  const validos = filtrosDesdeUrl({ organismo: "7001", cierreHasta: "2026-12-31" });
+  assert.equal(validos.organismo, "7001");
+  assert.equal(validos.cierreHasta, "2026-12-31");
 });

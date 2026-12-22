@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ListaLicitaciones } from "@/components/ListaLicitaciones";
 import { buscar, filtrosDesdeUrl, opcionesFiltros, POR_PAGINA, type Filtros, type Resultado } from "@/lib/busqueda";
 import { db, hayBase } from "@/lib/db";
-import { formatearFechaChile } from "@/lib/fechas";
 import { PATRON_CODIGO } from "@/lib/ficha";
-import { formatearMonto } from "@/lib/montos";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +15,8 @@ function urlConFiltros(f: Filtros, cambios: Partial<Filtros>): string {
   if (todo.q) p.set("q", todo.q);
   if (todo.region) p.set("region", todo.region);
   if (todo.rubro) p.set("rubro", todo.rubro);
+  if (todo.organismo) p.set("organismo", todo.organismo);
+  if (todo.cierreHasta) p.set("cierreHasta", todo.cierreHasta);
   if (todo.estado === "todas") p.set("estado", "todas");
   if (todo.montoMin !== undefined) p.set("montoMin", String(todo.montoMin));
   if (todo.montoMax !== undefined) p.set("montoMax", String(todo.montoMax));
@@ -30,11 +31,14 @@ export default async function Inicio({ searchParams }: Props) {
   if (filtros.q && PATRON_CODIGO.test(filtros.q)) redirect(`/licitacion/${encodeURIComponent(filtros.q.toUpperCase())}`);
 
   let resultados: { filas: Resultado[]; total: number } | null = null;
-  let opciones: Awaited<ReturnType<typeof opcionesFiltros>> = { regiones: [], rubros: [] };
+  let opciones: Awaited<ReturnType<typeof opcionesFiltros>> = { regiones: [], rubros: [], organismos: [] };
   let errorBase = false;
   if (hayBase()) {
     try {
-      [resultados, opciones] = await Promise.all([buscar(db(), filtros), opcionesFiltros(db())]);
+      [resultados, opciones] = await Promise.all([
+        buscar(db(), filtros),
+        opcionesFiltros(db(), { organismo: filtros.organismo }),
+      ]);
     } catch (error) {
       console.error("Error consultando la base:", error instanceof Error ? error.message : error);
       errorBase = true;
@@ -78,6 +82,19 @@ export default async function Inicio({ searchParams }: Props) {
             </select>
           </div>
           <div className="campo">
+            <label htmlFor="organismo">Organismo</label>
+            <select id="organismo" name="organismo" defaultValue={filtros.organismo ?? ""}>
+              <option value="">Todos</option>
+              {opciones.organismos.map((o) => (
+                <option key={o.valor} value={o.valor}>{o.etiqueta}</option>
+              ))}
+            </select>
+          </div>
+          <div className="campo">
+            <label htmlFor="cierreHasta">Cierra hasta</label>
+            <input id="cierreHasta" name="cierreHasta" type="date" defaultValue={filtros.cierreHasta ?? ""} />
+          </div>
+          <div className="campo">
             <label htmlFor="estado">Estado</label>
             <select id="estado" name="estado" defaultValue={filtros.estado}>
               <option value="abiertas">Abiertas a ofertas</option>
@@ -99,6 +116,10 @@ export default async function Inicio({ searchParams }: Props) {
           </div>
           <button className="boton" type="submit">Buscar</button>
         </form>
+        <p style={{ fontSize: "0.85rem", color: "var(--texto-suave)", margin: "12px 0 0" }}>
+          El selector muestra los organismos que más publican. También puedes entrar por el{" "}
+          <Link href="/organismo">directorio de organismos</Link> o por <Link href="/rubro">rubro</Link>.
+        </p>
       </section>
 
       {!hayBase() || errorBase ? (
@@ -117,23 +138,7 @@ export default async function Inicio({ searchParams }: Props) {
           {resultados.filas.length === 0 ? (
             <p>No hay resultados. Prueba con otras palabras, quita filtros o elige “Todas” en Estado.</p>
           ) : (
-            <ul className="lista-resultados">
-              {resultados.filas.map((l) => (
-                <li key={l.codigo} className="resultado">
-                  <h3>
-                    <Link href={`/licitacion/${encodeURIComponent(l.codigo)}`}>{l.nombre}</Link>
-                  </h3>
-                  <p className="meta">
-                    <span className="etiqueta">{l.estado ?? "Sin estado"}</span>
-                    <span>{l.codigo}</span>
-                    {l.organismo_nombre && <span>{l.organismo_nombre}</span>}
-                    {l.region && <span>{l.region}</span>}
-                    <span>Monto: {formatearMonto(l.monto_estimado === null ? null : Number(l.monto_estimado), l.moneda ?? "CLP")}</span>
-                    <span>Cierre: {formatearFechaChile(l.fecha_cierre)}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <ListaLicitaciones filas={resultados.filas} />
           )}
           {totalPaginas > 1 && (
             <nav className="paginacion" aria-label="Páginas de resultados">

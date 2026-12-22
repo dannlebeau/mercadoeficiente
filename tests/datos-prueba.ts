@@ -61,7 +61,7 @@ export function detalles(): Record<string, LicitacionApi> {
       Descripcion: "Obra menor con financiamiento FNDR.",
       Moneda: "CLP",
       MontoEstimado: 95000000,
-      Comprador: { NombreOrganismo: "Municipalidad de Quilpué", ComunaUnidad: "Quilpué", RegionUnidad: "Región de Valparaíso" },
+      Comprador: { CodigoOrganismo: "7002", NombreOrganismo: "Municipalidad de Quilpué", ComunaUnidad: "Quilpué", RegionUnidad: "Región de Valparaíso" },
       Fechas: { FechaPublicacion: fechaLocalChile(-1), FechaCierre: fechaLocalChile(14) },
       Items: {
         Listado: [
@@ -81,7 +81,7 @@ export function detalles(): Record<string, LicitacionApi> {
       CodigoEstado: 6,
       Moneda: "CLP",
       MontoEstimado: 900000,
-      Comprador: { NombreOrganismo: "Hospital Regional de Concepción", RegionUnidad: "Región del Biobío" },
+      Comprador: { CodigoOrganismo: "7003", NombreOrganismo: "Hospital Regional de Concepción", RegionUnidad: "Región del Biobío" },
       Fechas: { FechaPublicacion: fechaLocalChile(-20), FechaCierre: fechaLocalChile(-2) },
       Items: {
         Listado: [

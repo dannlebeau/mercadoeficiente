@@ -2,9 +2,11 @@
 
 Objetivo: que Mercado Eficiente sea **la** plataforma de acceso gratuito a licitaciones y compras públicas de Chile, cubriendo lo que hoy la competencia cobra. Sustento: anuncios (AdSense) sobre tráfico orgánico, sin muros de pago.
 
-Estado (2026-11-17):
-- **Fase 0** hecha (5.0.2), llevada a `main` en 5.0.3 (PR #3). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
-- **Fase 1** en la rama `feat/fase-1-plataforma` (5.1.0): pasos 1-5 y 7 hechos y probados en CI; falta conectar Supabase (ver "Puesta en marcha" en la Fase 1), `/organismo` y `/rubro`, y Compra Ágil.
+Estado (2026-12-21):
+- **Fase 0** hecha (5.0.2), llevada a `main` en 5.0.3 (PR #3, abierto). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
+- **Fase 1** en la rama `feat/fase-1-plataforma` (5.1.0 y 5.2.0, PR #4, abierto): pasos 1-5 y 7 hechos y probados en CI, con `/organismo`, `/rubro` y los filtros por organismo y fecha de cierre (5.2.0). Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
+- **Bloqueo de los dos PR:** el check `gitleaks` está en rojo porque el ticket viejo de ChileCompra sigue en el historial público (commits `4810d29` y `7e0a983`). No se arregla reescribiendo el historial: hay que rotar el ticket (paso 6 de la Fase 0) y recién entonces dejar una excepción acotada en `.gitleaks.toml` que apunte a esos commits.
+- Los dos PR los mezcla el dueño del repo; el agente nunca los mezcla.
 
 Cada fase se hace en su propia rama + PR.
 
@@ -76,8 +78,8 @@ Cada paso dice **cómo se demuestra** que funciona.
 1. Proyecto Next.js 16 + TS (npm, no pnpm: ya estaba instalado), con selector de tema Sistema/Claro/Oscuro. → `npm run build` y `typecheck` en CI. ✅ (Falta probar en navegador que el tema persista al recargar.)
 2. Esquema: `licitaciones` (con `tsvector` en español sin tildes), `items` (rubro = segmento UNSPSC), `consultas_api`. `organismos`, `proveedores` y `adjudicaciones` separadas quedan para la Fase 3. → Migración aplicada en una base vacía en CI. ✅
 3. Ingesta (`lib/ingesta.ts`, cron cada hora) idempotente, con presupuesto por corrida (300), tope diario propio (8.000 de 10.000) y corte ante 429/5xx. → `tests/db.test.ts`: dos corridas no duplican, la tercera gasta 1 consulta, respeta presupuesto y tope. ✅
-4. Buscador sin registro: palabra (sin tildes), región, rubro, monto, estado y orden; un código exacto lleva a su ficha. → Test: "aseo" + Región del Biobío devuelve solo la abierta. ✅ (Falta: filtro por organismo y fecha de cierre.)
-5. Ficha SEO `/licitacion/[codigo]` (base o, si no está, API en vivo con caché de 15 min), `sitemap.xml` con hasta 45.000 fichas, `robots.txt`. → Prueba local con API falsa: 200, título y canonical, `<script>` del nombre escapado, 3 visitas = 1 consulta, código inexistente o inválido = 404. ✅ `/organismo` y `/rubro`: pendientes. Lighthouse y Search Console: pendientes (necesitan el preview con datos).
+4. Buscador sin registro: palabra (sin tildes), región, rubro, organismo, monto, fecha de cierre, estado y orden; un código exacto lleva a su ficha. → Test: "aseo" + Región del Biobío devuelve solo la abierta; el filtro por organismo devuelve solo la del organismo 7001; "cierra hasta" deja la que cierra en 7 días y no la de 14. ✅
+5. Ficha SEO `/licitacion/[codigo]` (base o, si no está, API en vivo con caché de 15 min), `sitemap.xml` con hasta 45.000 fichas, `robots.txt`. → Prueba local con API falsa: 200, título y canonical, `<script>` del nombre escapado, 3 visitas = 1 consulta, código inexistente o inválido = 404. ✅ `/organismo`, `/organismo/[codigo]`, `/rubro` y `/rubro/[codigo]`, con sus conteos y enlaces desde la ficha, en el sitemap. → Pruebas de base en CI (fichas y listados) y, sin base, las rutas responden 200 los índices y 404 las fichas. ✅ Lighthouse y Search Console: pendientes (necesitan el preview con datos).
 6. Compra Ágil: ChileCompra lanzó una **API Beta de Compra Ágil el 2026-05-22** ([anuncio](https://www.chilecompra.cl/2026/05/chilecompra-presenta-nueva-api-compra-agil-en-feria-de-estado-abierto-2026/)); endpoints y límites sin confirmar. → Siguiente paso: leer la sección Beta de https://www.chilecompra.cl/api/ y probar con el ticket.
 7. `privacidad`, `acerca-de`, `ads.txt` y AdSense migrados; `/index.html`, `/acerca-de.html` y `/privacidad.html` redirigen con 308. → Comprobado con `next start`. ✅
 
