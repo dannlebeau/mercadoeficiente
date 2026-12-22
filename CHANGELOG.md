@@ -4,6 +4,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.10.0] - 2026-12-22
+
+### Added
+
+- `GET /api/panel/[codigo]` y `lib/panel.ts`: resumen de una licitación (nombre, estado, organismo, monto, cierre, hasta 20 productos) armado desde la misma ficha que `/licitacion/[codigo]`, así que los números coinciden. Código inválido responde 400, inexistente 404. Sin CORS, sin cookies y sin secretos.
+- `extension/`: extensión Manifest V3 (carga descomprimida). `host_permissions` solo sobre `www.mercadoeficiente.cl`, sin `cookies` ni `scripting`; el service worker hace la consulta y el script de contenido en `*.mercadopublico.cl` solo envía el código detectado y pinta el panel en un shadow DOM con `textContent`.
+
+### Notes
+
+- Todavía no incluye agregados de precios: dependen de los PR #15 a #17 sin mezclar. Se suman en un cambio posterior.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
@@ -164,6 +175,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.10.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.9.0...v5.10.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0

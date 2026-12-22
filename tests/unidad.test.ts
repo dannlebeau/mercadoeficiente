@@ -198,3 +198,14 @@ test("agregarMes: el resultado no crece con el número de filas, solo con los gr
   assert.equal(r.productos.length, 1);
   assert.equal(r.proveedores.length, 1);
 });
+
+test("armarPanel resume la ficha con los mismos montos que la página", async () => {
+  const { armarPanel } = await import("../lib/panel.ts");
+  const [codigo, detalle] = Object.entries(detalles())[0];
+  const p = armarPanel(codigo, { detalle, fuente: "base", actualizado: new Date("2026-12-01T12:00:00Z") }, "https://x.cl");
+  assert.equal(p.codigo, codigo);
+  assert.equal(p.url, `https://x.cl/licitacion/${encodeURIComponent(codigo)}`);
+  assert.equal(p.montoTotal, detalle.MontoEstimado ? desglosarIva(detalle.MontoEstimado).total : null);
+  assert.equal(p.actualizado, "2026-12-01T12:00:00.000Z");
+  assert.ok(p.items.length <= 20);
+});
