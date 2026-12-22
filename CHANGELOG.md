@@ -4,6 +4,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.2.3] - 2026-12-21
+
+### Added
+
+- `PLAN.md`: contrato verificado de los archivos masivos de Datos Abiertos de ChileCompra (`lic-da` y `oc-da` en `transparenciachc.blob.core.windows.net`): URL por mes, un CSV por ZIP separado por `;` y codificado en Latin-1, tamaños reales (233 MB de licitaciones y ~735 MB de órdenes de compra al mes, descomprimidos), regeneración diaria del mes en curso y que el servidor ignora las peticiones `Range`.
+- `PLAN.md`: las columnas que importan de los dos CSV. El de licitaciones trae una fila por línea y por oferta, con `MontoUnitarioOferta`, `RutProveedor` y `Oferta seleccionada`, o sea **las ofertas perdedoras con su precio**. El de órdenes de compra trae la bandera `EsCompraAgil` con `codigoProductoONU` y `precioNeto`.
+- `PLAN.md`: regla de diseño para el volumen (unos 12 GB de CSV al año contra 500 MB del plan gratis de Supabase): la ingesta corre en el runner de Actions, guarda agregados y descarta las filas crudas; cada archivo se anota con su `ETag` para no reprocesarlo.
+
+### Changed
+
+- `PLAN.md`: la Fase 6 se reordena. El histórico deja de depender de la API y por lo tanto del ticket: **los pasos 1 a 6 no lo necesitan** y el ticket aparece recién en el paso 7, solo para las cotizaciones perdedoras de Compra Ágil.
+- `PLAN.md`: el bloqueo principal deja de ser el ticket y pasa a ser conectar Supabase. El ticket sigue haciendo falta para lo que está abierto hoy, no para el histórico.
+- `PLAN.md`: en la tabla de fuentes del panel, "a qué precio se gana" y "cuánto se pagó por cada producto" pasan a resolverse sin ticket, y "cómo paga el organismo" pasa de no tener fuente a tener una aproximación con `FormaPago` y los días entre envío y aceptación de la orden de compra.
+- `PLAN.md`: el paso 1 de la Fase 3 remite al contrato ya verificado en la Fase 6.
+- `PLAN.md`: nuevo riesgo registrado, el volumen de los archivos masivos.
+
 ## [5.2.2] - 2026-12-21
 
 ### Changed
@@ -109,6 +125,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
 [5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2
 [5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
 [5.2.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.1.0...v5.2.0
