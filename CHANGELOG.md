@@ -4,6 +4,22 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.4.0] - 2026-12-21
+
+### Added
+
+- Bloqueo del menú contextual (click derecho) en todo el sitio, salvo sobre enlaces con destino y campos de texto, donde el menú sigue sirviendo para abrir en otra pestaña, copiar el enlace, pegar y corregir la ortografía. `lib/menuContextual.ts` decide y `components/BloqueoMenu.tsx` engancha el evento. Es disuasión, no seguridad: el ticket y `DATABASE_URL` se siguen leyendo solo en el servidor.
+- Enlace "Saltar al contenido", visible al llegar con el teclado, necesario ahora que la cabecera es fija.
+- Clases utilitarias (`nota`, `sub-dato`, `seccion-aparte`, `compacto`, `descripcion`, `grupo-campos`) que reemplazan los estilos en línea repartidos por las páginas.
+
+### Changed
+
+- Interfaz nueva. El verde pasa a ser el acento y no el fondo: las superficies son neutras y el color aparece donde significa algo (la acción principal, el foco y el estado de una licitación). Cabecera fija y translúcida en lugar del bloque verde macizo, encabezado destacado en la portada, buscador con el campo principal más grande y con lupa, tarjetas con elevación y sombras en capas, resultados que responden al puntero, tablas con encabezado fijo y pie sobre superficie propia.
+- La etiqueta de estado de cada licitación se colorea según la etapa: verde si se puede ofertar, azul si ya se resolvió, rojo si el proceso se cayó.
+- Toda la tarjeta de un resultado o de un organismo es clickeable, sin perder la selección del texto.
+- `themeColor` del navegador pasa de verde a blanco y casi negro, para que coincida con la cabecera nueva.
+- Los estilos respetan `prefers-reduced-motion` y la cabecera cae a fondo opaco donde no hay `backdrop-filter`.
+
 ## [5.3.0] - 2026-12-21
 
 ### Added
@@ -143,6 +159,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.4.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
 [5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
 [5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2

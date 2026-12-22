@@ -52,7 +52,7 @@ export default async function PaginaRubro(props: Props) {
         <Link href="/">Buscador</Link> › <Link href="/rubro">Rubros</Link> › {r.nombre}
       </nav>
       <h1>Licitaciones de {r.nombre}</h1>
-      <p className="meta" style={{ marginBottom: 20 }}>
+      <p className="meta meta-ficha">
         <span className="etiqueta">{r.abiertas.toLocaleString("es-CL")} abiertas</span>
         <span>{r.total.toLocaleString("es-CL")} publicadas</span>
         <span>Segmento UNSPSC {r.codigo}</span>
@@ -61,7 +61,7 @@ export default async function PaginaRubro(props: Props) {
       {r.categorias.length > 0 && (
         <section className="tarjeta">
           <h2>Qué incluye</h2>
-          <ul style={{ marginBottom: 0 }}>
+          <ul className="compacto">
             {r.categorias.map((c) => (
               <li key={c}>{c}</li>
             ))}
@@ -77,7 +77,7 @@ export default async function PaginaRubro(props: Props) {
           <>
             <ListaLicitaciones filas={abiertas.filas} />
             {abiertas.total > abiertas.filas.length && (
-              <p style={{ marginTop: 16 }}>
+              <p className="margen-arriba">
                 <Link className="boton boton-secundario" href={`/?rubro=${encodeURIComponent(r.codigo)}`}>
                   Ver las {abiertas.total.toLocaleString("es-CL")} abiertas en el buscador
                 </Link>
@@ -88,10 +88,10 @@ export default async function PaginaRubro(props: Props) {
       </section>
 
       {recientes.filas.length > 0 && (
-        <section aria-labelledby="titulo-recientes" style={{ marginTop: 32 }}>
+        <section aria-labelledby="titulo-recientes" className="seccion-aparte">
           <h2 id="titulo-recientes">Últimas publicadas</h2>
           <ListaLicitaciones filas={recientes.filas} />
-          <p style={{ marginTop: 16 }}>
+          <p className="margen-arriba">
             <Link className="boton boton-secundario" href={`/?rubro=${encodeURIComponent(r.codigo)}&estado=todas&orden=recientes`}>
               Ver el historial en el buscador
             </Link>
@@ -99,7 +99,7 @@ export default async function PaginaRubro(props: Props) {
         </section>
       )}
 
-      <p style={{ fontSize: "0.8rem", color: "var(--texto-suave)", marginTop: 32 }}>
+      <p className="nota seccion-aparte">
         Fuente: Dirección ChileCompra (API pública de Mercado Público).
       </p>
     </article>

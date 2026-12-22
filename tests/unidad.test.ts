@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
 import { diaChile, fechaMercadoPublico, fechaParaApi } from "../lib/fechas.ts";
 import { generarIcs, textoIcs } from "../lib/ics.ts";
+import { permiteMenuContextual, SELECTOR_PERMITIDO } from "../lib/menuContextual.ts";
 import { filaDetalle } from "../lib/mercadoPublico.ts";
 import { desglosarIva } from "../lib/montos.ts";
 import { detalles } from "./datos-prueba.ts";
@@ -87,4 +88,36 @@ test("filtrosDesdeUrl descarta valores inválidos", () => {
   const validos = filtrosDesdeUrl({ organismo: "7001", cierreHasta: "2026-12-31" });
   assert.equal(validos.organismo, "7001");
   assert.equal(validos.cierreHasta, "2026-12-31");
+});
+
+test("el menú contextual se respeta en enlaces y campos, y se bloquea en el resto", () => {
+  // Doble mínimo del objetivo del evento: responde según si hay o no un
+  // ancestro permitido, y de paso deja ver con qué selector se le preguntó.
+  const preguntas: string[] = [];
+  const objetivo = (hayAncestroPermitido: boolean) => ({
+    closest(selector: string) {
+      preguntas.push(selector);
+      return hayAncestroPermitido ? {} : null;
+    },
+  });
+
+  assert.equal(permiteMenuContextual(objetivo(true)), true);
+  assert.equal(permiteMenuContextual(objetivo(false)), false);
+  assert.deepEqual(preguntas, [SELECTOR_PERMITIDO, SELECTOR_PERMITIDO]);
+
+  // Sin objetivo, o un objetivo que no sabe responder closest (el propio
+  // document), cuenta como fondo de la página: se bloquea.
+  assert.equal(permiteMenuContextual(null), false);
+  assert.equal(permiteMenuContextual(undefined), false);
+  assert.equal(permiteMenuContextual({}), false);
+  assert.equal(permiteMenuContextual({ closest: () => undefined }), false);
+});
+
+test("el selector permitido cubre enlaces con destino, campos y contenteditable", () => {
+  for (const parte of ["a[href]", "input", "textarea", "select", '[contenteditable="true"]']) {
+    assert.ok(SELECTOR_PERMITIDO.includes(parte), `falta ${parte} en el selector`);
+  }
+  // Un enlace sin href (un ancla de adorno) no cuenta como enlace.
+  const partes = SELECTOR_PERMITIDO.split(",").map((p) => p.trim());
+  assert.ok(!partes.includes("a"), "el selector no debe permitir cualquier <a>, solo los que tienen href");
 });

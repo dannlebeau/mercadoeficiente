@@ -51,7 +51,7 @@ export default function Privacidad() {
       </p>
 
       <h2>Contacto</h2>
-      <p style={{ marginBottom: 0 }}>
+      <p className="compacto">
         Para consultas sobre esta política o tus datos, contáctanos a través de{" "}
         <a href="https://www.geopolis.cl" target="_blank" rel="noopener">Geopolis Consultores</a>.
       </p>

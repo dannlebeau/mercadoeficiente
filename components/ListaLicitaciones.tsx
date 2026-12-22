@@ -13,12 +13,20 @@ export function ListaLicitaciones({ filas, mostrarOrganismo = true }: { filas: R
             <Link href={`/licitacion/${encodeURIComponent(l.codigo)}`}>{l.nombre}</Link>
           </h3>
           <p className="meta">
-            <span className="etiqueta">{l.estado ?? "Sin estado"}</span>
-            <span>{l.codigo}</span>
+            {/* data-estado lo usa el CSS para colorear la etiqueta según la etapa. */}
+            <span className="etiqueta" data-estado={l.estado ?? ""}>{l.estado ?? "Sin estado"}</span>
+            <code>{l.codigo}</code>
             {mostrarOrganismo && l.organismo_nombre && <span>{l.organismo_nombre}</span>}
             {l.region && <span>{l.region}</span>}
-            <span>Monto: {formatearMonto(l.monto_estimado === null ? null : Number(l.monto_estimado), l.moneda ?? "CLP")}</span>
-            <span>Cierre: {formatearFechaChile(l.fecha_cierre)}</span>
+            <span>
+              Monto:{" "}
+              <span className="dato-fuerte">
+                {formatearMonto(l.monto_estimado === null ? null : Number(l.monto_estimado), l.moneda ?? "CLP")}
+              </span>
+            </span>
+            <span>
+              Cierre: <span className="dato-fuerte">{formatearFechaChile(l.fecha_cierre)}</span>
+            </span>
           </p>
         </li>
       ))}
