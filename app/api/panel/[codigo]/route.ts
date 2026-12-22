@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { obtenerFicha, PATRON_CODIGO } from "@/lib/ficha";
-import { armarPanel } from "@/lib/panel";
+import { db, hayBase } from "@/lib/db";
+import { armarPanel, preciosDePanel, type PrecioProducto } from "@/lib/panel";
 import { URL_SITIO } from "@/lib/sitio";
 
 export const revalidate = 900;
@@ -13,7 +14,16 @@ export async function GET(_req: Request, ctx: { params: Promise<{ codigo: string
   try {
     const ficha = await obtenerFicha(codigo);
     if (!ficha) return NextResponse.json({ error: "No encontrada" }, { status: 404 });
-    return NextResponse.json(armarPanel(codigo, ficha, URL_SITIO), {
+    let precios: PrecioProducto[] = [];
+    if (hayBase()) {
+      try {
+        precios = await preciosDePanel(db(), ficha, URL_SITIO);
+      } catch (error) {
+        // Los precios son un extra: si fallan, el panel sale igual con la ficha.
+        console.error("Error leyendo los precios del panel:", error instanceof Error ? error.message : error);
+      }
+    }
+    return NextResponse.json(armarPanel(codigo, ficha, URL_SITIO, precios), {
       headers: { "Cache-Control": "public, s-maxage=900, stale-while-revalidate=3600" },
     });
   } catch {

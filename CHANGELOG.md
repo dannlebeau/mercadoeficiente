@@ -4,6 +4,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.12.0] - 2026-12-22
+
+### Added
+
+- `GET /api/panel/[codigo]` y la extensión muestran el precio ofertado en licitaciones de cada producto de la licitación (`precios`, hasta 5 productos). Por producto sale un solo grupo (mes x organismo), con mediana, cuartiles, ofertas (n) y proveedores: el más reciente del mismo organismo con al menos 5 ofertas y, si no hay, el más reciente de otro organismo (`mismoOrganismo` lo marca y la extensión lo dice). No se suman medianas. Si no hay base o falla la lectura, el panel sale igual sin precios.
+- `preciosDePanel` en `lib/panel.ts` y prueba con Postgres real (prefiere el mismo organismo, oculta grupos con menos de 5 ofertas, ignora códigos que no son UNSPSC).
+
+### Changed
+
+- `PLAN.md`: paso 6 de la Fase 6 con precios de licitaciones; quedan sin verificar la carga en Chrome/Brave y los precios de Compra Ágil.
+
 ## [5.11.0] - 2026-12-22
 
 ### Added
@@ -175,6 +186,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.12.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.11.0...v5.12.0
 [5.11.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.10.0...v5.11.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0

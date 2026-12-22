@@ -2,6 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { armarPanel, preciosDePanel } from "../lib/panel.ts";
 import { codigosProductos, obtenerProducto } from "../lib/producto.ts";
 import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
@@ -292,5 +293,30 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     assert.equal(await obtenerProducto(sql, "no-es-codigo"), null);
     const codigos = await codigosProductos(sql);
     assert.ok(codigos.includes("55555501") && !codigos.includes("55555502"));
+  });
+
+  test("panel: trae un precio por producto, prefiere el mismo organismo y no publica con menos de 5 ofertas", async () => {
+    const enc = ["CodigoExterno", "CodigoOrganismo", "CodigoProductoONU", "RutProveedor", "MontoUnitarioOferta", "Oferta seleccionada", "MontoLineaAdjudica", "MontoEstimado"];
+    const tabla = (filasDe: [string, string, number][]) => {
+      async function* filas() {
+        for (const [organismo, producto, n] of filasDe)
+          for (let i = 0; i < n; i++) yield ["2-2-LE26", organismo, producto, `1-${i}`, String(100 + i), "No", "", "1000"];
+      }
+      return { columnas: enc, indice: indiceColumnas(enc), filas: filas() };
+    };
+    await procesarMes(sql, tabla([["ORGA", "66666601", 6], ["ORGB", "66666601", 8], ["ORGB", "66666602", 9], ["ORGA", "66666603", 2]]), 2026, 5);
+    const detalle = {
+      Comprador: { CodigoOrganismo: "ORGA" },
+      Items: { Listado: [{ CodigoProducto: 66666601 }, { CodigoProducto: "66666602" }, { CodigoProducto: 66666603 }, { CodigoProducto: "x" }] },
+    } as LicitacionApi;
+    const ficha = { detalle, fuente: "base" as const, actualizado: null };
+    const precios = await preciosDePanel(sql, ficha, "https://www.mercadoeficiente.cl");
+    assert.deepEqual(precios.map((p) => [p.producto, p.mismoOrganismo, p.ofertas, p.mes]), [
+      ["66666601", true, 6, "2026-05"], // del mismo organismo aunque otro tenga más ofertas
+      ["66666602", false, 9, "2026-05"], // solo hay de otro organismo
+    ]); // 66666603 tiene 2 ofertas: no se publica; "x" no es un código
+    assert.equal(precios[0].url, "https://www.mercadoeficiente.cl/producto/66666601");
+    assert.equal(armarPanel("2-2-LE26", ficha, "https://www.mercadoeficiente.cl", precios).precios.length, 2);
+    assert.deepEqual(armarPanel("2-2-LE26", ficha, "https://www.mercadoeficiente.cl").precios, []);
   });
 });
