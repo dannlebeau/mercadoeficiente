@@ -1,11 +1,22 @@
 import type { Sql } from "./db.ts";
+import { ZONA_CHILE } from "./fechas.ts";
 
 export const POR_PAGINA = 20;
+
+/** Rubro = segmento UNSPSC: los 2 primeros dígitos del código de producto. */
+export const PATRON_RUBRO = /^\d{2}$/;
+
+/** Código de organismo comprador: lo que entrega la API, sin sorpresas en la URL. */
+export const PATRON_ORGANISMO = /^[A-Za-z0-9._-]{1,24}$/;
 
 export type Filtros = {
   q?: string;
   region?: string;
   rubro?: string;
+  /** Código de organismo comprador (`Comprador.CodigoOrganismo` de la API). */
+  organismo?: string;
+  /** Último día de cierre aceptado, "aaaa-mm-dd" en hora de Chile. */
+  cierreHasta?: string;
   estado?: "abiertas" | "todas";
   montoMin?: number;
   montoMax?: number;
@@ -43,11 +54,15 @@ export function filtrosDesdeUrl(p: Record<string, string | string[] | undefined>
   const ordenes = ["cierre", "recientes", "monto", "relevancia"] as const;
   const orden = ordenes.find((o) => o === uno(p.orden));
   const rubro = uno(p.rubro);
+  const organismo = uno(p.organismo);
+  const cierreHasta = uno(p.cierreHasta);
   const pagina = Math.max(1, Math.min(500, Math.floor(Number(uno(p.pagina)) || 1)));
   return {
     q: uno(p.q),
     region: uno(p.region),
     rubro: rubro && /^\d{2}$/.test(rubro) ? rubro : undefined,
+    organismo: organismo && PATRON_ORGANISMO.test(organismo) ? organismo : undefined,
+    cierreHasta: cierreHasta && /^\d{4}-\d{2}-\d{2}$/.test(cierreHasta) ? cierreHasta : undefined,
     estado,
     montoMin: numeroONulo(uno(p.montoMin)),
     montoMax: numeroONulo(uno(p.montoMax)),
@@ -63,6 +78,11 @@ export async function buscar(sql: Sql, f: Filtros): Promise<{ filas: Resultado[]
     f.region ? sql`l.region = ${f.region}` : null,
     f.rubro
       ? sql`exists (select 1 from items i where i.codigo_licitacion = l.codigo and left(i.codigo_producto, 2) = ${f.rubro})`
+      : null,
+    f.organismo ? sql`l.organismo_codigo = ${f.organismo}` : null,
+    // El día de cierre se cuenta completo en hora de Chile (hasta las 23:59).
+    f.cierreHasta
+      ? sql`l.fecha_cierre is not null and l.fecha_cierre < ((${f.cierreHasta}::date + 1)::timestamp at time zone ${ZONA_CHILE})`
       : null,
     f.estado !== "todas" ? sql`l.codigo_estado = 5 and (l.fecha_cierre is null or l.fecha_cierre > now())` : null,
     f.montoMin !== undefined ? sql`l.monto_estimado >= ${f.montoMin}` : null,
@@ -95,9 +115,21 @@ export async function buscar(sql: Sql, f: Filtros): Promise<{ filas: Resultado[]
 
 export type Opcion = { valor: string; etiqueta: string; cantidad: number };
 
-/** Regiones y rubros con licitaciones, para los selectores del buscador. */
-export async function opcionesFiltros(sql: Sql): Promise<{ regiones: Opcion[]; rubros: Opcion[] }> {
-  const [regiones, rubros] = await Promise.all([
+/** Organismos que aparecen en el selector del buscador (los demás, en `/organismo`). */
+export const ORGANISMOS_EN_SELECTOR = 300;
+
+/**
+ * Regiones, rubros y organismos con licitaciones, para los selectores del
+ * buscador. La lista de organismos es larga, así que se acota a los que más
+ * publican; `seleccionado` asegura que el organismo filtrado esté en la lista
+ * aunque no entre en ese corte.
+ */
+export async function opcionesFiltros(
+  sql: Sql,
+  seleccionado?: { organismo?: string },
+): Promise<{ regiones: Opcion[]; rubros: Opcion[]; organismos: Opcion[] }> {
+  const organismoElegido = seleccionado?.organismo ?? "";
+  const [regiones, rubros, organismos] = await Promise.all([
     sql<Opcion[]>`
       select region as valor, region as etiqueta, count(*)::int as cantidad
       from licitaciones where region is not null
@@ -109,8 +141,18 @@ export async function opcionesFiltros(sql: Sql): Promise<{ regiones: Opcion[]; r
       from items
       where codigo_producto ~ '^[0-9]{2}' and categoria is not null
       group by 1 order by etiqueta`,
+    sql<Opcion[]>`
+      select organismo_codigo as valor,
+             mode() within group (order by organismo_nombre) as etiqueta,
+             count(*)::int as cantidad
+      from licitaciones
+      where organismo_codigo is not null and organismo_nombre is not null
+      group by organismo_codigo
+      order by (organismo_codigo = ${organismoElegido}) desc, cantidad desc
+      limit ${ORGANISMOS_EN_SELECTOR}`,
   ]);
-  return { regiones, rubros };
+  organismos.sort((a, b) => a.etiqueta.localeCompare(b.etiqueta, "es"));
+  return { regiones, rubros, organismos };
 }
 
 export type LicitacionGuardada = {

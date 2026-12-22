@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cronometro } from "@/components/Cronometro";
 import { RecordatorioIcs } from "@/components/RecordatorioIcs";
+import { PATRON_ORGANISMO, PATRON_RUBRO } from "@/lib/busqueda";
 import { fechaMercadoPublico, formatearFechaChile } from "@/lib/fechas";
 import { obtenerFicha } from "@/lib/ficha";
 import { urlMercadoPublico } from "@/lib/ics";
@@ -35,6 +36,12 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     alternates: { canonical: `/licitacion/${encodeURIComponent(codigo)}` },
     openGraph: { title: d.Nombre ?? codigo, description: descripcion, type: "article" },
   };
+}
+
+/** Segmento UNSPSC (rubro) de un código de producto, si se puede deducir. */
+function rubroDe(codigoProducto: number | string | undefined): string | null {
+  const dos = String(codigoProducto ?? "").trim().slice(0, 2);
+  return PATRON_RUBRO.test(dos) ? dos : null;
 }
 
 function Dato({ etiqueta, children }: { etiqueta: string; children: React.ReactNode }) {
@@ -84,7 +91,13 @@ export default async function FichaLicitacion(props: Props) {
             <h2>Información general</h2>
             {d.Descripcion && <p style={{ whiteSpace: "pre-line" }}>{d.Descripcion}</p>}
             <dl className="datos">
-              <Dato etiqueta="Organismo">{c.NombreOrganismo}</Dato>
+              <Dato etiqueta="Organismo">
+                {c.NombreOrganismo && c.CodigoOrganismo && PATRON_ORGANISMO.test(c.CodigoOrganismo) ? (
+                  <Link href={`/organismo/${encodeURIComponent(c.CodigoOrganismo)}`}>{c.NombreOrganismo}</Link>
+                ) : (
+                  c.NombreOrganismo
+                )}
+              </Dato>
               <Dato etiqueta="Unidad compradora">{c.NombreUnidad}</Dato>
               <Dato etiqueta="RUT unidad">{c.RutUnidad}</Dato>
               <Dato etiqueta="Dirección">{c.DireccionUnidad}</Dato>
@@ -141,6 +154,13 @@ export default async function FichaLicitacion(props: Props) {
                         <td>
                           {i.NombreProducto ?? "—"}
                           {i.Descripcion && <div style={{ color: "var(--texto-suave)", fontSize: "0.85rem" }}>{i.Descripcion}</div>}
+                          {rubroDe(i.CodigoProducto) && (
+                            <div style={{ fontSize: "0.85rem" }}>
+                              <Link href={`/rubro/${rubroDe(i.CodigoProducto)}`}>
+                                {i.Categoria ? i.Categoria.split("/")[0].trim() : `Rubro ${rubroDe(i.CodigoProducto)}`}
+                              </Link>
+                            </div>
+                          )}
                         </td>
                         <td>{i.Cantidad ?? "—"} {i.UnidadMedida ?? ""}</td>
                         <td>
