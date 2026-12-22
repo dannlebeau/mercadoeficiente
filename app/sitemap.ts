@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { codigosParaSitemap } from "@/lib/busqueda";
 import { db, hayBase } from "@/lib/db";
 import { codigosDirectorio } from "@/lib/directorio";
+import { codigosProductos } from "@/lib/producto";
 import { URL_SITIO } from "@/lib/sitio";
 
 export const revalidate = 3600;
@@ -17,7 +18,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
   if (!hayBase()) return fijas;
   try {
-    const [filas, directorio] = await Promise.all([codigosParaSitemap(db()), codigosDirectorio(db())]);
+    const [filas, directorio, productos] = await Promise.all([
+      codigosParaSitemap(db()),
+      codigosDirectorio(db()),
+      codigosProductos(db()).catch(() => [] as string[]), // sin la migración 003 la tabla no existe
+    ]);
     return [
       ...fijas,
       ...directorio.organismos.map((codigo) => ({
@@ -29,6 +34,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         url: `${URL_SITIO}/rubro/${encodeURIComponent(codigo)}`,
         changeFrequency: "daily" as const,
         priority: 0.5,
+      })),
+      ...productos.map((codigo) => ({
+        url: `${URL_SITIO}/producto/${encodeURIComponent(codigo)}`,
+        changeFrequency: "weekly" as const,
+        priority: 0.4,
       })),
       ...filas.map((f) => ({
         url: `${URL_SITIO}/licitacion/${encodeURIComponent(f.codigo)}`,

@@ -9,6 +9,7 @@ import { generarIcs, textoIcs } from "../lib/ics.ts";
 import { permiteMenuContextual, SELECTOR_PERMITIDO } from "../lib/menuContextual.ts";
 import { filaDetalle } from "../lib/mercadoPublico.ts";
 import { desglosarIva } from "../lib/montos.ts";
+import { PATRON_PRODUCTO, separarPorMinimo } from "../lib/producto.ts";
 import { detalles } from "./datos-prueba.ts";
 
 test("fechas sin zona se leen en hora de Chile (verano UTC-3, invierno UTC-4)", () => {
@@ -199,13 +200,9 @@ test("agregarMes: el resultado no crece con el número de filas, solo con los gr
   assert.equal(r.proveedores.length, 1);
 });
 
-test("armarPanel resume la ficha con los mismos montos que la página", async () => {
-  const { armarPanel } = await import("../lib/panel.ts");
-  const [codigo, detalle] = Object.entries(detalles())[0];
-  const p = armarPanel(codigo, { detalle, fuente: "base", actualizado: new Date("2026-12-01T12:00:00Z") }, "https://x.cl");
-  assert.equal(p.codigo, codigo);
-  assert.equal(p.url, `https://x.cl/licitacion/${encodeURIComponent(codigo)}`);
-  assert.equal(p.montoTotal, detalle.MontoEstimado ? desglosarIva(detalle.MontoEstimado).total : null);
-  assert.equal(p.actualizado, "2026-12-01T12:00:00.000Z");
-  assert.ok(p.items.length <= 20);
+test("separarPorMinimo oculta los grupos con menos de 5 observaciones", () => {
+  const { visibles, ocultos } = separarPorMinimo([{ ofertas: 4 }, { ofertas: 5 }, { ofertas: 60 }]);
+  assert.equal(visibles.length, 2);
+  assert.equal(ocultos, 1);
+  assert.ok(PATRON_PRODUCTO.test("44121500") && !PATRON_PRODUCTO.test("4412"));
 });

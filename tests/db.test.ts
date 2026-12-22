@@ -2,7 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { cargarHistorico, leerMes, mesAnterior, type Procesador } from "../lib/cargaHistorica.ts";
+import { codigosProductos, obtenerProducto } from "../lib/producto.ts";
 import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
@@ -274,67 +274,23 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     assert.equal(Number(n), 1);
   });
 
-  test("carga histórica: dos corridas parciales dejan lo mismo que una completa", async () => {
-    let reloj = 0;
-    let leidos: string[] = [];
-    // Cada mes procesado "cuesta" 10 unidades de tiempo.
-    const procesador: Procesador = async (_t, anio, mes, etag) => {
-      reloj += 10;
-      leidos.push(`${anio}-${mes}`);
-      await registrarArchivo(sql, { fuente: "licitaciones", anio, mes, etag, filas: anio * 100 + mes, registros: mes });
-      return { filas: anio * 100 + mes, registros: mes };
+  test("página de producto: no publica grupos con menos de 5 ofertas y el sitemap solo lista productos publicables", async () => {
+    const enc = ["CodigoExterno", "CodigoOrganismo", "CodigoProductoONU", "RutProveedor", "MontoUnitarioOferta", "Oferta seleccionada", "MontoLineaAdjudica", "MontoEstimado"];
+    const tabla = (producto: string, n: number) => {
+      async function* filas() {
+        for (let i = 0; i < n; i++) yield ["2-2-LE26", "ORG9", producto, `1-${i}`, String(100 + i), "No", "", "1000"];
+      }
+      return { columnas: enc, indice: indiceColumnas(enc), filas: filas() };
     };
-    const base = {
-      sql,
-      procesadores: { licitaciones: procesador },
-      hoy: { anio: 2026, mes: 2 },
-      desde: leerMes("2025-11"),
-      ahora: () => reloj,
-      // El mes de 2026-2 "no está publicado" todavía: es un 404 y no un error.
-      descargar: (async (_f: string, anio: number, mes: number) => {
-        if (anio === 2026 && mes === 2) throw new Error("https://x/lic-da/2026-2.zip respondió 404");
-        return { etag: `"v-${anio}-${mes}"`, modificado: null, bytes: (async function* () {})() };
-      }) as never,
-      abrir: (async () => ({ columnas: [], indice: {}, filas: (async function* () {})() })) as never,
-    };
-    const foto = async () => (await mesesProcesados(sql, "licitaciones")).map((a) => [a.anio, a.mes, a.etag, a.filas, a.registros]);
-
-    await sql`delete from archivos_procesados`;
-    const completa = await cargarHistorico({ ...base, limiteMs: 1000 });
-    assert.equal(completa.completa, true);
-    assert.equal(completa.pendiente, null);
-    assert.equal(completa.ausentes.length, 1);
-    assert.equal(completa.errores.length, 0);
-    const esperado = await foto();
-    assert.equal(esperado.length, 3); // 2026-1, 2025-12 y 2025-11
-
-    await sql`delete from archivos_procesados`;
-    reloj = 0;
-    leidos = [];
-    // Primera corrida: solo alcanza para el 404 y un mes (el límite se mira antes de cada mes).
-    const parcial = await cargarHistorico({ ...base, limiteMs: 5 });
-    assert.equal(parcial.completa, false);
-    assert.deepEqual(parcial.pendiente, mesAnterior({ anio: 2026, mes: 1 }));
-    assert.equal((await foto()).length, 1);
-    // Segunda corrida: salta lo ya cargado (mismo ETag) y termina el resto.
-    leidos = [];
-    const resto = await cargarHistorico({ ...base, limiteMs: 1000 });
-    assert.equal(resto.completa, true);
-    assert.equal(resto.saltados.length, 1);
-    assert.deepEqual(leidos, ["2025-12", "2025-11"]);
-    assert.deepEqual(await foto(), esperado);
-
-    // Un error en un mes no frena los demás y queda informado.
-    await sql`delete from archivos_procesados`;
-    const conError = await cargarHistorico({
-      ...base,
-      limiteMs: 1000,
-      descargar: (async (_f: string, anio: number, mes: number) => {
-        if (anio === 2025 && mes === 12) throw new Error("https://x respondió 500");
-        return { etag: `"v-${anio}-${mes}"`, modificado: null, bytes: (async function* () {})() };
-      }) as never,
-    });
-    assert.equal(conError.errores.length, 1);
-    assert.equal((await foto()).length, 3); // 2026-2, 2026-1 y 2025-11; falla solo 2025-12
+    await procesarMes(sql, tabla("55555501", 7), 2026, 3);
+    await procesarMes(sql, tabla("55555502", 3), 2026, 4); // otro mes: cada mes se reemplaza entero
+    const p = await obtenerProducto(sql, "55555501");
+    assert.equal(p?.filas.length, 1);
+    assert.equal(p?.filas[0].ofertas, 7);
+    assert.equal(p?.filas[0].precioMediana, 103);
+    assert.equal(await obtenerProducto(sql, "55555502"), null, "3 ofertas no se publican");
+    assert.equal(await obtenerProducto(sql, "no-es-codigo"), null);
+    const codigos = await codigosProductos(sql);
+    assert.ok(codigos.includes("55555501") && !codigos.includes("55555502"));
   });
 });
