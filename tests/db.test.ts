@@ -2,6 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { cargarHistorico, leerMes, mesAnterior, type Procesador } from "../lib/cargaHistorica.ts";
 import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
@@ -25,7 +26,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql", "004_presupuesto_licitaciones.sql", "005_agregados_ordenes.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
@@ -264,12 +265,76 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     assert.equal(a[0].ofertas, 6);
     assert.equal(a[0].precioMediana, 200);
     assert.equal(a[0].proveedores, 2);
-    assert.equal(a[0].porcentajeAdjudicado, 10);
+    assert.equal(a[0].porcentajeSobrePresupuestoDeLicitaciones, 10);
     assert.deepEqual(await winRateDeProveedor(sql, "2-7"), { ofertadas: 1, ganadas: 1, tasa: 1 });
     assert.equal((await obtenerArchivo(sql, "licitaciones", 2026, 1))?.filas, 6);
     // Con 600 veces más filas la base guarda lo mismo: una fila por grupo.
     await procesarMes(sql, tabla(3600), 2026, 2);
     const [{ n }] = await sql<{ n: string }[]>`select count(*) as n from agregados_licitaciones where anio = 2026 and mes = 2`;
     assert.equal(Number(n), 1);
+  });
+
+  test("carga histórica: dos corridas parciales dejan lo mismo que una completa", async () => {
+    let reloj = 0;
+    let leidos: string[] = [];
+    // Cada mes procesado "cuesta" 10 unidades de tiempo.
+    const procesador: Procesador = async (_t, anio, mes, etag) => {
+      reloj += 10;
+      leidos.push(`${anio}-${mes}`);
+      await registrarArchivo(sql, { fuente: "licitaciones", anio, mes, etag, filas: anio * 100 + mes, registros: mes });
+      return { filas: anio * 100 + mes, registros: mes };
+    };
+    const base = {
+      sql,
+      procesadores: { licitaciones: procesador },
+      hoy: { anio: 2026, mes: 2 },
+      desde: leerMes("2025-11"),
+      ahora: () => reloj,
+      // El mes de 2026-2 "no está publicado" todavía: es un 404 y no un error.
+      descargar: (async (_f: string, anio: number, mes: number) => {
+        if (anio === 2026 && mes === 2) throw new Error("https://x/lic-da/2026-2.zip respondió 404");
+        return { etag: `"v-${anio}-${mes}"`, modificado: null, bytes: (async function* () {})() };
+      }) as never,
+      abrir: (async () => ({ columnas: [], indice: {}, filas: (async function* () {})() })) as never,
+    };
+    const foto = async () => (await mesesProcesados(sql, "licitaciones")).map((a) => [a.anio, a.mes, a.etag, a.filas, a.registros]);
+
+    await sql`delete from archivos_procesados`;
+    const completa = await cargarHistorico({ ...base, limiteMs: 1000 });
+    assert.equal(completa.completa, true);
+    assert.equal(completa.pendiente, null);
+    assert.equal(completa.ausentes.length, 1);
+    assert.equal(completa.errores.length, 0);
+    const esperado = await foto();
+    assert.equal(esperado.length, 3); // 2026-1, 2025-12 y 2025-11
+
+    await sql`delete from archivos_procesados`;
+    reloj = 0;
+    leidos = [];
+    // Primera corrida: solo alcanza para el 404 y un mes (el límite se mira antes de cada mes).
+    const parcial = await cargarHistorico({ ...base, limiteMs: 5 });
+    assert.equal(parcial.completa, false);
+    assert.deepEqual(parcial.pendiente, mesAnterior({ anio: 2026, mes: 1 }));
+    assert.equal((await foto()).length, 1);
+    // Segunda corrida: salta lo ya cargado (mismo ETag) y termina el resto.
+    leidos = [];
+    const resto = await cargarHistorico({ ...base, limiteMs: 1000 });
+    assert.equal(resto.completa, true);
+    assert.equal(resto.saltados.length, 1);
+    assert.deepEqual(leidos, ["2025-12", "2025-11"]);
+    assert.deepEqual(await foto(), esperado);
+
+    // Un error en un mes no frena los demás y queda informado.
+    await sql`delete from archivos_procesados`;
+    const conError = await cargarHistorico({
+      ...base,
+      limiteMs: 1000,
+      descargar: (async (_f: string, anio: number, mes: number) => {
+        if (anio === 2025 && mes === 12) throw new Error("https://x respondió 500");
+        return { etag: `"v-${anio}-${mes}"`, modificado: null, bytes: (async function* () {})() };
+      }) as never,
+    });
+    assert.equal(conError.errores.length, 1);
+    assert.equal((await foto()).length, 3); // 2026-2, 2026-1 y 2025-11; falla solo 2025-12
   });
 });
