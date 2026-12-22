@@ -3,10 +3,10 @@
 Objetivo: que Mercado Eficiente sea **la** plataforma de acceso gratuito a licitaciones y compras públicas de Chile, cubriendo lo que hoy la competencia cobra. Sustento: anuncios (AdSense) sobre tráfico orgánico, sin muros de pago.
 
 Estado (2026-12-21):
-- **Fase 0** hecha (5.0.2), llevada a `main` en 5.0.3 (PR #3, abierto). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
-- **Fase 1** en la rama `feat/fase-1-plataforma` (5.1.0 y 5.2.0, PR #4, abierto): pasos 1-5 y 7 hechos y probados en CI, con `/organismo`, `/rubro` y los filtros por organismo y fecha de cierre (5.2.0). Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
-- **Bloqueo de los dos PR:** el check `gitleaks` está en rojo porque el ticket viejo de ChileCompra sigue en el historial público (commits `4810d29` y `7e0a983`). No se arregla reescribiendo el historial: hay que rotar el ticket (paso 6 de la Fase 0) y recién entonces dejar una excepción acotada en `.gitleaks.toml` que apunte a esos commits.
-- Los dos PR los mezcla el dueño del repo; el agente nunca los mezcla.
+- **Fase 0** hecha (5.0.2) y en `main` desde 5.0.3 (PR #3, mezclado el 2026-12-22). Pendiente manual: rotar el ticket y borrar EmailJS (paso 6).
+- **Fase 1** en `main` desde 5.1.0 (PR #4, mezclado el 2026-12-22): pasos 1-5 y 7 hechos y probados en CI. El directorio `/organismo` y `/rubro` y los filtros por organismo y fecha de cierre van en 5.2.0. Falta conectar Supabase (ver "Puesta en marcha" en la Fase 1) y Compra Ágil (paso 6).
+- **`gitleaks` en rojo en todos los PR:** el ticket viejo de ChileCompra sigue en el historial público (commits `4810d29` y `7e0a983`). No se arregla reescribiendo el historial: hay que rotar el ticket (paso 6 de la Fase 0) y recién entonces dejar una excepción acotada en `.gitleaks.toml` que apunte a esos commits.
+- Los PR los mezcla el dueño del repo; el agente nunca los mezcla.
 
 Cada fase se hace en su propia rama + PR.
 
