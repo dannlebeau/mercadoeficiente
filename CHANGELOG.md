@@ -4,6 +4,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.9.0] - 2026-12-22
+
+### Added
+
+- `lib/cargaHistorica.ts`: `cargarHistorico` recorre los meses hacia atrás desde el actual hasta `desde` y corta cuando se acaba el tiempo (se mira antes de abrir cada mes, nunca a la mitad de uno). No guarda estado propio: el avance es `archivos_procesados`, así que un mes con el mismo `ETag` se salta sin leer su cuerpo y la corrida siguiente retoma sola. Un 404 (mes no publicado) se cuenta aparte y un error en un mes no frena a los demás.
+- `scripts/cargaHistorica.ts` y `npm run carga-historica` (variables `HISTORICO_DESDE`, por defecto 2022-1, y `HISTORICO_LIMITE_MIN`, por defecto 300).
+- `.github/workflows/carga-historica.yml`: diario y a mano, solo con `DATABASE_URL` (no usa el ticket), sin dos corridas a la vez. Se salta con un aviso si falta el secreto.
+- Pruebas: dos corridas parciales dejan en `archivos_procesados` lo mismo que una completa, el mes ya cargado se salta, el 404 no es error y un error no frena el resto.
+
+### Changed
+
+- `PLAN.md`: paso 5 de la Fase 6 hecho; queda enchufar las órdenes de compra (paso 4) y verificar las columnas contra un encabezado real.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
@@ -167,6 +180,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
+[5.9.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.8.0...v5.9.0
 [5.2.3]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.2...v5.2.3
 [5.2.2]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.1...v5.2.2
 [5.2.1]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.0...v5.2.1
