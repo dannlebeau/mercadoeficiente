@@ -26,7 +26,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql", "005_agregados_ordenes.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql", "003_agregados_licitaciones.sql", "004_presupuesto_licitaciones.sql", "005_agregados_ordenes.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
