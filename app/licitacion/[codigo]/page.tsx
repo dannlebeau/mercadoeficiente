@@ -78,7 +78,7 @@ export default async function FichaLicitacion(props: Props) {
         <Link href="/">Buscador</Link> › {codigo}
       </nav>
       <h1>{d.Nombre ?? codigo}</h1>
-      <p className="meta" style={{ marginBottom: 20 }}>
+      <p className="meta meta-ficha">
         <span className="etiqueta">{estado}</span>
         <span>{codigo}</span>
         {c.NombreOrganismo && <span>{c.NombreOrganismo}</span>}
@@ -89,7 +89,7 @@ export default async function FichaLicitacion(props: Props) {
         <div>
           <section className="tarjeta">
             <h2>Información general</h2>
-            {d.Descripcion && <p style={{ whiteSpace: "pre-line" }}>{d.Descripcion}</p>}
+            {d.Descripcion && <p className="descripcion">{d.Descripcion}</p>}
             <dl className="datos">
               <Dato etiqueta="Organismo">
                 {c.NombreOrganismo && c.CodigoOrganismo && PATRON_ORGANISMO.test(c.CodigoOrganismo) ? (
@@ -120,7 +120,7 @@ export default async function FichaLicitacion(props: Props) {
             ) : (
               <p>El organismo no informó un monto estimado.</p>
             )}
-            <p style={{ fontSize: "0.85rem", color: "var(--texto-suave)", marginBottom: 0 }}>
+            <p className="nota compacto">
               El neto y el IVA son un cálculo referencial (total / 1,19), no un valor oficial.
             </p>
           </section>
@@ -153,9 +153,9 @@ export default async function FichaLicitacion(props: Props) {
                       <tr key={`${i.Correlativo ?? n}`}>
                         <td>
                           {i.NombreProducto ?? "—"}
-                          {i.Descripcion && <div style={{ color: "var(--texto-suave)", fontSize: "0.85rem" }}>{i.Descripcion}</div>}
+                          {i.Descripcion && <div className="sub-dato">{i.Descripcion}</div>}
                           {rubroDe(i.CodigoProducto) && (
-                            <div style={{ fontSize: "0.85rem" }}>
+                            <div className="nota">
                               <Link href={`/rubro/${rubroDe(i.CodigoProducto)}`}>
                                 {i.Categoria ? i.Categoria.split("/")[0].trim() : `Rubro ${rubroDe(i.CodigoProducto)}`}
                               </Link>
@@ -167,7 +167,7 @@ export default async function FichaLicitacion(props: Props) {
                           {i.Adjudicacion?.NombreProveedor ? (
                             <>
                               {i.Adjudicacion.NombreProveedor}
-                              <div style={{ fontSize: "0.85rem", color: "var(--texto-suave)" }}>
+                              <div className="nota">
                                 RUT {i.Adjudicacion.RutProveedor} · {i.Adjudicacion.Cantidad} ×{" "}
                                 {formatearMonto(Number(i.Adjudicacion.MontoUnitario) || 0, moneda)}
                               </div>
@@ -182,7 +182,7 @@ export default async function FichaLicitacion(props: Props) {
                 </table>
               </div>
               {adjudicados.length > 0 && /^https?:\/\//i.test(d.Adjudicacion?.UrlActa ?? "") && (
-                <p style={{ marginBottom: 0 }}>
+                <p className="compacto">
                   <a href={d.Adjudicacion?.UrlActa} target="_blank" rel="noopener noreferrer">Ver acta de adjudicación</a>
                 </p>
               )}
@@ -193,7 +193,7 @@ export default async function FichaLicitacion(props: Props) {
         <aside>
           <section className="tarjeta">
             <h2>Cierre de ofertas</h2>
-            <p style={{ marginTop: 0 }}>{formatearFechaChile(cierre)}</p>
+            <p className="compacto-arriba">{formatearFechaChile(cierre)}</p>
             {cierre && <Cronometro cierreIso={cierre.toISOString()} />}
           </section>
           {cierre && cierre.getTime() > Date.now() && (
@@ -204,12 +204,12 @@ export default async function FichaLicitacion(props: Props) {
           )}
           <section className="tarjeta">
             <h2>Postular</h2>
-            <p style={{ marginTop: 0 }}>Las bases, preguntas y ofertas se gestionan en el sitio oficial.</p>
+            <p className="compacto-arriba">Las bases, preguntas y ofertas se gestionan en el sitio oficial.</p>
             <a className="boton" href={urlMercadoPublico(codigo)} target="_blank" rel="noopener noreferrer">
               Ver en Mercado Público
             </a>
           </section>
-          <p style={{ fontSize: "0.8rem", color: "var(--texto-suave)" }}>
+          <p className="nota">
             Fuente: Dirección ChileCompra. Actualizado {formatearFechaChile(ficha.actualizado)}.
           </p>
         </aside>
