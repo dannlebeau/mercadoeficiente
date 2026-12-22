@@ -3,6 +3,7 @@
 // Variables opcionales: HISTORICO_DESDE (2022-1), HISTORICO_LIMITE_MIN (300).
 // No necesita el ticket de Mercado Público: los archivos son públicos.
 import { procesarMes } from "../lib/agregadosLicitaciones.ts";
+import { procesarMesOrdenes } from "../lib/agregadosOrdenes.ts";
 import { cargarHistorico, leerMes, type Procesador } from "../lib/cargaHistorica.ts";
 import { cerrarDb, db } from "../lib/db.ts";
 import { esPrincipal } from "./cli.ts";
@@ -17,11 +18,13 @@ if (esPrincipal(import.meta.url)) {
       const r = await procesarMes(sql, tabla, anio, mes, etag);
       return { filas: r.filas, registros: r.licitaciones };
     };
+    const ordenes: Procesador = async (tabla, anio, mes, etag) => {
+      const r = await procesarMesOrdenes(sql, tabla, anio, mes, etag);
+      return { filas: r.filas, registros: r.ordenes };
+    };
     const resumen = await cargarHistorico({
       sql,
-      // Las órdenes de compra (paso 4, `lib/agregadosOrdenes.ts`) se suman aquí
-      // como `ordenes: ...` cuando ese módulo esté en main.
-      procesadores: { licitaciones },
+      procesadores: { licitaciones, ordenes },
       hoy: { anio: ahora.getUTCFullYear(), mes: ahora.getUTCMonth() + 1 },
       desde: leerMes(process.env.HISTORICO_DESDE ?? "2022-1"),
       limiteMs: Number(process.env.HISTORICO_LIMITE_MIN ?? 300) * 60_000,

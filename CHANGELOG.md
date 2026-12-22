@@ -9,7 +9,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 
 - `lib/cargaHistorica.ts`: `cargarHistorico` recorre los meses hacia atrás desde el actual hasta `desde` y corta cuando se acaba el tiempo (se mira antes de abrir cada mes, nunca a la mitad de uno). No guarda estado propio: el avance es `archivos_procesados`, así que un mes con el mismo `ETag` se salta sin leer su cuerpo y la corrida siguiente retoma sola. Un 404 (mes no publicado) se cuenta aparte y un error en un mes no frena a los demás.
-- `scripts/cargaHistorica.ts` y `npm run carga-historica` (variables `HISTORICO_DESDE`, por defecto 2022-1, y `HISTORICO_LIMITE_MIN`, por defecto 300).
+- `scripts/cargaHistorica.ts` (licitaciones y órdenes de compra de Compra Ágil) y `npm run carga-historica` (variables `HISTORICO_DESDE`, por defecto 2022-1, y `HISTORICO_LIMITE_MIN`, por defecto 300).
 - `.github/workflows/carga-historica.yml`: diario y a mano, solo con `DATABASE_URL` (no usa el ticket), sin dos corridas a la vez. Se salta con un aviso si falta el secreto.
 - Pruebas: dos corridas parciales dejan en `archivos_procesados` lo mismo que una completa, el mes ya cargado se salta, el 404 no es error y un error no frena el resto.
 
