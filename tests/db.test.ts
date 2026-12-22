@@ -2,6 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { codigosProductos, obtenerProducto } from "../lib/producto.ts";
 import { agregadosDeProducto, procesarMes, winRateDeProveedor } from "../lib/agregadosLicitaciones.ts";
 import { indiceColumnas } from "../lib/datosAbiertos.ts";
 import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
@@ -271,5 +272,25 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     await procesarMes(sql, tabla(3600), 2026, 2);
     const [{ n }] = await sql<{ n: string }[]>`select count(*) as n from agregados_licitaciones where anio = 2026 and mes = 2`;
     assert.equal(Number(n), 1);
+  });
+
+  test("página de producto: no publica grupos con menos de 5 ofertas y el sitemap solo lista productos publicables", async () => {
+    const enc = ["CodigoExterno", "CodigoOrganismo", "CodigoProductoONU", "RutProveedor", "MontoUnitarioOferta", "Oferta seleccionada", "MontoLineaAdjudica", "MontoEstimado"];
+    const tabla = (producto: string, n: number) => {
+      async function* filas() {
+        for (let i = 0; i < n; i++) yield ["2-2-LE26", "ORG9", producto, `1-${i}`, String(100 + i), "No", "", "1000"];
+      }
+      return { columnas: enc, indice: indiceColumnas(enc), filas: filas() };
+    };
+    await procesarMes(sql, tabla("55555501", 7), 2026, 3);
+    await procesarMes(sql, tabla("55555502", 3), 2026, 4); // otro mes: cada mes se reemplaza entero
+    const p = await obtenerProducto(sql, "55555501");
+    assert.equal(p?.filas.length, 1);
+    assert.equal(p?.filas[0].ofertas, 7);
+    assert.equal(p?.filas[0].precioMediana, 103);
+    assert.equal(await obtenerProducto(sql, "55555502"), null, "3 ofertas no se publican");
+    assert.equal(await obtenerProducto(sql, "no-es-codigo"), null);
+    const codigos = await codigosProductos(sql);
+    assert.ok(codigos.includes("55555501") && !codigos.includes("55555502"));
   });
 });

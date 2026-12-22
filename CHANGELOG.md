@@ -4,6 +4,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.11.0] - 2026-12-22
+
+### Added
+
+- `/producto/[unspsc]` ("cuánto se paga por X"): precio unitario ofertado en licitaciones, por organismo y mes, desde `agregados_licitaciones`. Cada fila muestra mediana, cuartiles, ofertas (n) y proveedores; nunca se publica un grupo con menos de 5 ofertas y no se suman medianas entre grupos. Entra al `sitemap.xml` y responde 404 si el producto no tiene datos publicables.
+- `lib/producto.ts` y pruebas (con Postgres real: 7 ofertas se publican, 3 no, y el sitemap solo lista el primero).
+
+### Changed
+
+- `PLAN.md`: paso 8 de la Fase 6 hecho en parte: falta `/compra-agil` y `/compra-agil/[codigo]` (necesitan el paso 7, con ticket) y sumar las órdenes de compra de Compra Ágil cuando se mezcle el paso 4.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
@@ -164,6 +175,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.11.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.10.0...v5.11.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
