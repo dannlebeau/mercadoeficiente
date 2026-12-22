@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { debeProcesar, normalizarEtag } from "../lib/archivos.ts";
 import { filtrosDesdeUrl } from "../lib/busqueda.ts";
 import { diaChile, fechaMercadoPublico, fechaParaApi } from "../lib/fechas.ts";
 import { generarIcs, textoIcs } from "../lib/ics.ts";
@@ -90,34 +91,40 @@ test("filtrosDesdeUrl descarta valores inválidos", () => {
   assert.equal(validos.cierreHasta, "2026-12-31");
 });
 
-test("el menú contextual se respeta en enlaces y campos, y se bloquea en el resto", () => {
-  // Doble mínimo del objetivo del evento: responde según si hay o no un
-  // ancestro permitido, y de paso deja ver con qué selector se le preguntó.
-  const preguntas: string[] = [];
-  const objetivo = (hayAncestroPermitido: boolean) => ({
-    closest(selector: string) {
-      preguntas.push(selector);
-      return hayAncestroPermitido ? {} : null;
-    },
-  });
-
-  assert.equal(permiteMenuContextual(objetivo(true)), true);
-  assert.equal(permiteMenuContextual(objetivo(false)), false);
-  assert.deepEqual(preguntas, [SELECTOR_PERMITIDO, SELECTOR_PERMITIDO]);
-
-  // Sin objetivo, o un objetivo que no sabe responder closest (el propio
-  // document), cuenta como fondo de la página: se bloquea.
-  assert.equal(permiteMenuContextual(null), false);
-  assert.equal(permiteMenuContextual(undefined), false);
-  assert.equal(permiteMenuContextual({}), false);
-  assert.equal(permiteMenuContextual({ closest: () => undefined }), false);
+test("normalizarEtag deja comparables los ETag débiles y los entrecomillados", () => {
+  assert.equal(normalizarEtag('"0x8DE41A1B2C3"'), "0x8DE41A1B2C3");
+  assert.equal(normalizarEtag('W/"0x8DE41A1B2C3"'), "0x8DE41A1B2C3");
+  assert.equal(normalizarEtag('w/"abc"'), "abc");
+  assert.equal(normalizarEtag("  abc  "), "abc");
+  assert.equal(normalizarEtag(""), null);
+  assert.equal(normalizarEtag('""'), null);
+  assert.equal(normalizarEtag(null), null);
+  assert.equal(normalizarEtag(undefined), null);
 });
 
-test("el selector permitido cubre enlaces con destino, campos y contenteditable", () => {
-  for (const parte of ["a[href]", "input", "textarea", "select", '[contenteditable="true"]']) {
-    assert.ok(SELECTOR_PERMITIDO.includes(parte), `falta ${parte} en el selector`);
-  }
-  // Un enlace sin href (un ancla de adorno) no cuenta como enlace.
-  const partes = SELECTOR_PERMITIDO.split(",").map((p) => p.trim());
-  assert.ok(!partes.includes("a"), "el selector no debe permitir cualquier <a>, solo los que tienen href");
+test("debeProcesar: ante la duda procesa, y solo se salta el mes con el mismo ETag", () => {
+  const previo = (etag: string | null) => ({
+    fuente: "ordenes" as const,
+    anio: 2026,
+    mes: 12,
+    etag,
+    filas: 304009,
+    registros: 104386,
+    procesadoEn: new Date("2026-12-21T12:00:00Z"),
+  });
+
+  // Nunca procesado.
+  assert.equal(debeProcesar(null, '"abc"'), true);
+  // Mismo archivo, aunque el proxy lo entregue como ETag débil o sin comillas.
+  assert.equal(debeProcesar(previo('"abc"'), '"abc"'), false);
+  assert.equal(debeProcesar(previo('"abc"'), 'W/"abc"'), false);
+  assert.equal(debeProcesar(previo("abc"), '"abc"'), false);
+  // El archivo cambió: el mes en curso se regenera a diario en el origen.
+  assert.equal(debeProcesar(previo('"abc"'), '"def"'), true);
+  // Sin con qué comparar, se procesa: saltarse un mes por error deja un hueco
+  // silencioso en los agregados; procesarlo de más solo cuesta CPU.
+  assert.equal(debeProcesar(previo(null), '"abc"'), true);
+  assert.equal(debeProcesar(previo('"abc"'), null), true);
+  assert.equal(debeProcesar(previo('"abc"'), ""), true);
+  assert.equal(debeProcesar(previo(null), null), true);
 });

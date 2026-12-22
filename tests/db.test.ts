@@ -2,6 +2,7 @@
 // workflow; si falta DATABASE_URL en CI, la prueba FALLA (no se salta).
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
+import { mesesProcesados, obtenerArchivo, registrarArchivo, revisarMes } from "../lib/archivos.ts";
 import { buscar, obtenerLicitacion, opcionesFiltros } from "../lib/busqueda.ts";
 import { cerrarDb, db, type Sql } from "../lib/db.ts";
 import { codigosDirectorio, listarOrganismos, listarRubros, obtenerOrganismo, obtenerRubro } from "../lib/directorio.ts";
@@ -22,7 +23,7 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     sql = db();
     await sql.unsafe("drop schema public cascade; create schema public;");
     const aplicadas = await migrar(sql);
-    assert.deepEqual(aplicadas, ["001_inicial.sql"]);
+    assert.deepEqual(aplicadas, ["001_inicial.sql", "002_archivos_procesados.sql"]);
     assert.deepEqual(await migrar(sql), [], "migrar dos veces no reaplica");
   });
 
@@ -183,5 +184,66 @@ describe("base de datos", { skip: hayBase ? false : "sin DATABASE_URL (en local)
     const codigos = await codigosDirectorio(sql);
     assert.equal(codigos.organismos.length, 3);
     assert.equal(codigos.rubros.length, 3);
+  });
+
+  test("archivos procesados: se registra el mes, y el mismo ETag hace que se salte", async () => {
+    assert.equal(await obtenerArchivo(sql, "ordenes", 2026, 12), null, "aún no se procesó");
+
+    // Un mes nuevo siempre se procesa.
+    const primera = await revisarMes(sql, "ordenes", 2026, 12, '"0xAAA"');
+    assert.equal(primera.procesar, true);
+    assert.equal(primera.anterior, null);
+
+    const guardado = await registrarArchivo(sql, {
+      fuente: "ordenes", anio: 2026, mes: 12, etag: '"0xAAA"', filas: 304009, registros: 104386,
+    });
+    assert.equal(guardado.filas, 304009, "bigint vuelve como número, no como texto");
+    assert.equal(guardado.registros, 104386);
+    assert.equal(guardado.etag, "0xAAA", "el ETag se guarda normalizado");
+    assert.ok(guardado.procesadoEn instanceof Date);
+
+    // Mismo ETag: se salta, incluso si el origen lo entrega como ETag débil.
+    assert.equal((await revisarMes(sql, "ordenes", 2026, 12, '"0xAAA"')).procesar, false);
+    assert.equal((await revisarMes(sql, "ordenes", 2026, 12, 'W/"0xAAA"')).procesar, false);
+
+    // El mes en curso se regenera a diario en el origen: ETag distinto, se procesa.
+    const cambiado = await revisarMes(sql, "ordenes", 2026, 12, '"0xBBB"');
+    assert.equal(cambiado.procesar, true);
+    assert.equal(cambiado.anterior?.filas, 304009, "entrega el registro anterior para poder informar");
+
+    // Sin ETag no hay con qué comparar: se procesa.
+    assert.equal((await revisarMes(sql, "ordenes", 2026, 12, null)).procesar, true);
+
+    // La misma fuente y mes no se duplica: se actualiza.
+    const reprocesado = await registrarArchivo(sql, {
+      fuente: "ordenes", anio: 2026, mes: 12, etag: '"0xBBB"', filas: 304500, registros: 104400,
+    });
+    assert.equal(reprocesado.filas, 304500);
+    assert.ok(reprocesado.procesadoEn >= guardado.procesadoEn);
+    assert.equal((await mesesProcesados(sql, "ordenes")).length, 1, "se actualizó la fila, no se agregó otra");
+  });
+
+  test("archivos procesados: las fuentes y los meses no se pisan, y salen del más nuevo al más viejo", async () => {
+    for (const [anio, mes] of [[2026, 1], [2025, 11], [2026, 3]] as const) {
+      await registrarArchivo(sql, { fuente: "licitaciones", anio, mes, etag: `"e-${anio}-${mes}"`, filas: 100 });
+    }
+    const licitaciones = await mesesProcesados(sql, "licitaciones");
+    assert.deepEqual(licitaciones.map((a) => `${a.anio}-${a.mes}`), ["2026-3", "2026-1", "2025-11"]);
+    // Lo de órdenes sigue aparte, aunque comparta el mes.
+    assert.equal((await mesesProcesados(sql, "ordenes")).length, 1);
+    assert.equal(await obtenerArchivo(sql, "licitaciones", 2026, 12), null);
+  });
+
+  test("archivos procesados: la base rechaza una fuente o un mes inventados", async () => {
+    await assert.rejects(
+      () => sql`insert into archivos_procesados (fuente, anio, mes, filas) values ('inventada', 2026, 1, 0)`,
+      /check/i,
+      "solo valen licitaciones y ordenes",
+    );
+    await assert.rejects(
+      () => sql`insert into archivos_procesados (fuente, anio, mes, filas) values ('ordenes', 2026, 13, 0)`,
+      /check/i,
+      "el mes 13 no existe (comprobado también contra el origen: da 404)",
+    );
   });
 });
