@@ -4,6 +4,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo.
 
 El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) y el proyecto usa [SemVer](https://semver.org/lang/es/).
 
+## [5.7.0] - 2026-12-22
+
+### Changed
+
+- `db/migraciones/004_presupuesto_licitaciones.sql`: `agregados_licitaciones.presupuesto` pasa a `presupuesto_licitaciones`. `MontoEstimado` es el presupuesto de la licitación completa y se atribuía entero a cada grupo producto x organismo, mientras que lo adjudicado cuenta solo las líneas de ese producto: el porcentaje salía sesgado hacia abajo. El CSV no dice cuánto toca a cada línea, así que no se prorratea; el dato se renombra a lo que es.
+- `lib/agregadosLicitaciones.ts`: `porcentajeAdjudicado` pasa a `porcentajeSobrePresupuestoDeLicitaciones` (y `presupuesto` a `presupuestoLicitaciones`), documentado como cota inferior.
+- `PLAN.md`: deja anotado que los cuatro nombres de columna siguen sin verificar. La red del sandbox rechazó el host de Datos Abiertos (403 del proxy), así que no se cambió ningún nombre.
+
 ## [5.6.0] - 2026-12-22
 
 ### Added
@@ -164,6 +172,7 @@ El formato sigue [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 
 - `PLAN.md`: análisis de la competencia (6 plataformas de licitaciones), diagnóstico del sitio actual y hoja de ruta por fases para convertir Mercado Eficiente en una plataforma gratuita.
 - `CHANGELOG.md`.
 
+[5.7.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.6.0...v5.7.0
 [5.6.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.5.0...v5.6.0
 [5.5.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.4.0...v5.5.0
 [5.3.0]: https://github.com/dannlebeau/mercadoeficiente/compare/v5.2.3...v5.3.0
