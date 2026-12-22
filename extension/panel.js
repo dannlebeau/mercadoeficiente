@@ -56,6 +56,16 @@
       }
       caja.append(lista);
     }
+    // Precios ofertados en licitaciones: un grupo por producto, siempre con su n.
+    if (Array.isArray(p.precios) && p.precios.length) {
+      caja.append(el("p", "Precio ofertado en licitaciones", "n"));
+      const lista = el("ul");
+      for (const r of p.precios) {
+        const pesos = (v) => "$ " + Number(v).toLocaleString("es-CL");
+        lista.append(el("li", r.producto + ": mediana " + pesos(r.mediana) + " (" + pesos(r.p25) + " a " + pesos(r.p75) + "), " + r.ofertas + " ofertas, " + r.mes + (r.mismoOrganismo ? "" : ", otro organismo")));
+      }
+      caja.append(lista);
+    }
     // Solo enlaces a nuestro propio sitio.
     if (typeof p.url === "string" && p.url.startsWith("https://www.mercadoeficiente.cl/")) {
       const a = el("a", "Ver ficha completa");
